@@ -1,3 +1,4 @@
+import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -9,9 +10,16 @@ import { ArtifactWithDetails } from "@shared/schema";
 import { Plus, Share, Github, Globe, Upload, FileText } from "lucide-react";
 
 export default function Dashboard() {
-  const { data: artifacts = [], isLoading } = useQuery<ArtifactWithDetails[]>({
+  const { data: artifacts = [], isLoading, refetch } = useQuery<ArtifactWithDetails[]>({
     queryKey: ["/api/portfolio"],
+    staleTime: 0,
+    gcTime: 0,
   });
+
+  // Force refresh every time component mounts
+  React.useEffect(() => {
+    refetch();
+  }, [refetch]);
 
   const getEmptyStateContent = () => (
     <div className="text-center py-16">

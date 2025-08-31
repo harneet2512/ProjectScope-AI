@@ -28,6 +28,8 @@ export default function Onboarding() {
         title: "GitHub Repository Added",
         description: "Analysis started. Check your dashboard for progress.",
       });
+      // Force clear all cache and refetch
+      queryClient.removeQueries({ queryKey: ["/api/portfolio"] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolio"] });
       setTimeout(() => setLocation("/dashboard"), 1500);
     },
@@ -50,6 +52,8 @@ export default function Onboarding() {
         title: "Live URL Added",
         description: "Analysis started. Check your dashboard for progress.",
       });
+      // Force clear all cache and refetch
+      queryClient.removeQueries({ queryKey: ["/api/portfolio"] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolio"] });
       setTimeout(() => setLocation("/dashboard"), 1500);
     },
