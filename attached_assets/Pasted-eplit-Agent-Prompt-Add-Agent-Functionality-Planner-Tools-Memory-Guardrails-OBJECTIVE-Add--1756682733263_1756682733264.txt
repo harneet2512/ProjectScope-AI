@@ -1,0 +1,226 @@
+eplit Agent Prompt — Add Agent Functionality (Planner + Tools + Memory + Guardrails)
+
+OBJECTIVE
+Add a first-class Agent Orchestrator that autonomously:
+
+plans an audit (repo or live URL or notebook),
+
+invokes the right tools (Live Inspector, Provenance, Routes Health, Notebook Analysis, AI Summary),
+
+handles retries/timeouts,
+
+stores intermediate state and a final Agent Report,
+
+exposes a single endpoint POST /agent/run that runs the whole thing end-to-end.
+
+0) Folders & Services (extend current monorepo)
+
+apps/agent_core/ – Agent Orchestrator (Python 3.11) with:
+
+planner/ – rule-based planner + small LLM policy
+
+tools/ – thin wrappers around existing services (live audit, repo analysis, notebook analysis, AI summary)
+
+memory/ – Redis + Postgres state store
+
+schemas.py – Pydantic task and output schemas
+
+policy.py – safety limits (timeouts, allowed domains, same-origin only)
+
+runner.py – main entry (can run as a service or RQ job)
+
+Add an RQ queue agent and a worker process to execute runs.
+
+Update docker-compose.yml to include agent_core (or bundle into worker).
+
+1) Data Model Additions (Postgres)
+
+Create a migration to add agent run tracking:
+
+agent_runs(
+  id UUID PK,
+  artifact_id UUID FK NULL,   -- may create one on the fly if not provided
+  input JSONB,                -- raw request (url/repo/notebook)
+  plan JSONB,                 -- step-by-step plan chosen by agent
+  tool_trace JSONB,           -- ordered list of tool calls + results metadata
+  status TEXT,                -- 'queued' | 'running' | 'succeeded' | 'failed' | 'partial'
+  report JSONB,               -- final “Agent Report” (merged Live/Repo/Notebook + AI Summary)
+  created_at TIMESTAMPTZ DEFAULT now(),
+  completed_at TIMESTAMPTZ
+);
+
+2) Agent API
+
+In apps/api add endpoints:
+
+POST /agent/run
+
+{
+  "mode": "auto",                          // auto | live_only | repo_only | notebook_only
+  "url": "https://yourapp.com",            // for live audits
+  "repo_url": "https://github.com/u/r",    // optional
+  "notebook_url": "https://.../file.ipynb",// optional
+  "visibility": "PRIVATE"                  // default PRIVATE; or SKILL_ONLY/PUBLIC
+}
+
+
+Behavior:
+
+Create artifact if none exists, enqueue agent_orchestrate(...) on the agent queue, return { run_id }.
+
+GET /agent/run/{run_id} → returns current status, partials, and (when finished) the final Agent Report.
+
+3) Agent Orchestrator (core logic)
+
+Implement a deterministic state machine with a light LLM policy for smart decisions:
+
+States: PLAN → GATHER → ANALYZE → SUMMARIZE → COMPLETE/FAIL
+
+PLAN
+
+If mode="auto":
+
+If url provided → include Live Inspector step.
+
+If repo_url provided → include Repo Analysis step.
+
+If notebook_url or upload present → include Notebook Analysis step.
+
+Always end with Provenance (via Live signals) and AI Summary.
+
+Store the ordered plan in agent_runs.plan.
+
+GATHER
+
+Prepare inputs and verify reachability (e.g., HEAD request to URL).
+
+If resource unreachable, record in tool_trace and continue with remaining steps.
+
+ANALYZE (tool calls with retries)
+
+Live Inspector Tool → calls your run_live_audit worker and polls until done.
+
+Repo Analysis Tool → calls ingest_github + analyze_repo.
+
+Notebook Tool → calls analyze_notebook.
+
+Provenance Tool → runs provenance classifier on Live results (if present).
+
+Compute Routes Health summary (routes_total, routes_ok, broken_links_pct) from Live results.
+
+SUMMARIZE
+
+Build a canonical signals object from whatever succeeded (Live/Repo/Notebook).
+
+Call AI Summary Tool (OpenAI) with strict JSON schema.
+
+Merge everything into a single Agent Report object:
+
+{
+  "subject": { "url": "...", "repo_url": "...", "notebook_url": "..." },
+  "live": { ... },              // Live audit fields if present
+  "repo": { ... },              // Repo analysis if present
+  "notebook": { ... },          // Notebook metrics if present
+  "provenance": { "label": "...", "confidence": 0.78, "rationale": "..." },
+  "summary": { "one_liner": "...", "skills": [...], "bullets": [...], "confidence_explanations": {...} },
+  "privacy": { "visibility": "PRIVATE" },
+  "meta": { "duration_ms":  , "tool_calls": N, "partial": false }
+}
+
+
+COMPLETE/FAIL
+
+On success: status = "succeeded", write report.
+
+On partial success: status = "partial", include an errors field and the successful sections.
+
+On fail: status = "failed" with helpful error summaries.
+
+Retries & Timeouts
+
+Each tool call: max 2 retries with exponential backoff.
+
+Hard run cap: 90 seconds for Live, 20 seconds for Notebook parse, 45 seconds for Repo analysis (for public repos); full agent cap 3 minutes.
+
+If Live exceeds cap, return partial and continue.
+
+4) Tools Interface (thin wrappers)
+
+Create apps/agent_core/tools/*.py:
+
+live_inspect.run(artifact_id, url) → enqueue + poll existing worker.
+
+repo_analyze.run(artifact_id, repo_url) → enqueue ingest + analyze + poll.
+
+notebook_analyze.run(artifact_id, notebook_url_or_blob) → enqueue + poll.
+
+provenance.classify(live_result) → your existing rules JSON scorer.
+
+openai_summary.generate(signals) → OpenAI Responses API with strict JSON schema (same as before).
+
+Each tool returns a Result dataclass: { "ok": bool, "data": {...}, "error": "..." }.
+
+5) Safety & Guardrails (policy.py)
+
+Network: only GET/HEAD; same-origin crawl; respect robots.txt; max 20 internal links; custom UA pow-agent/1.0.
+
+Privacy: all runs PRIVATE by default; sharing requires opt-in; redact PII in any surfaced text.
+
+Rate limits: respect GitHub API limits; backoff on 403/X-RateLimit.
+
+LLM use: strict JSON schema; refuse to fabricate signals; if inputs are missing, the summary must clearly say “Not observed”.
+
+6) Memory & Trace
+
+Redis for short-lived step state (progress, retries).
+
+Postgres agent_runs.tool_trace: append entries like:
+
+{ "tool": "live_inspect", "started_at": "...", "duration_ms": 32456, "ok": true, "meta": {"routes_total": 18, "routes_ok": 16} }
+
+
+Expose GET /agent/run/{run_id} to stream current status and partial progress for the UI.
+
+7) UI Hooks
+
+On the Add Project modal, add a button: “Run Agent (Auto)”.
+
+On the artifact page, add an Agent tab that shows:
+
+Run status/progress (“Planning → Live → Notebook → Summary”).
+
+Final Agent Report (merged view) with chips for Live/Repo/Notebook sections present.
+
+A “Re-run Agent” button (creates a new agent_runs record and a history snapshot).
+
+8) Example Plans (for testing)
+
+Only URL provided → Plan: [Live Inspector] → [Provenance] → [AI Summary].
+
+URL + Repo → Plan: [Live] + [Repo] (parallel permitted) → [Provenance] → [AI Summary].
+
+Only Notebook → Plan: [Notebook] → [AI Summary].
+
+Nothing reachable → Result: partial=false, failed with helpful hints.
+
+9) Tests
+
+Unit: planner produces correct steps for (url/repo/notebook) combos.
+
+Unit: provenance returns label + rationale with controlled inputs.
+
+API: POST /agent/run + GET /agent/run/{id} happy path & partial path.
+
+Integration: run agent on a public Next.js demo site; verify routes_total/routes_ok.
+
+10) Acceptance (Agent)
+
+POST /agent/run (with a live URL) returns a run_id; within the run cap, GET /agent/run/{id} returns a succeeded report with Live metrics, routes_total/routes_ok, provenance, and AI summary.
+
+If .ipynb only: the report includes notebook code_loc (code cells only).
+
+If both URL + Repo: report merges both sections and the summary references both.
+
+On failures, report shows partial sections and clear reasons; never fabricates.
+
+Privacy defaults respected; no data shared unless user opts in.
