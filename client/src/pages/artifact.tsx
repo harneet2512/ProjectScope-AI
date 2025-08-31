@@ -345,19 +345,8 @@ export default function Artifact() {
                         ))}
                       </div>
                     ) : (
-                      <div className="space-y-2">
-                        <div className="flex items-center space-x-2">
-                          <CheckCircle className="w-4 h-4 text-green-500" />
-                          <span className="text-sm">Progressive commit history</span>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <CheckCircle className="w-4 h-4 text-green-500" />
-                          <span className="text-sm">Consistent coding style</span>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <CheckCircle className="w-4 h-4 text-green-500" />
-                          <span className="text-sm">Custom component architecture</span>
-                        </div>
+                      <div className="text-sm text-muted-foreground">
+                        No AI tool signatures detected in available code.
                       </div>
                     )}
                   </div>

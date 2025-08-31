@@ -90,7 +90,7 @@ const mockProofCards = [
     provenanceChecks: [
       { text: "Lovable patterns detected", status: "warning" },
       { text: "Template-based structure", status: "warning" },
-      { text: "Minimal commit history (3 commits)", status: "warning" }
+      { text: "No repository access for commit analysis", status: "neutral" }
     ],
     note: "AI-generated code can still demonstrate technical understanding when customized."
   },
