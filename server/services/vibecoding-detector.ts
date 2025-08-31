@@ -17,6 +17,7 @@ export interface VicecodingAnalysis {
     copilot?: AiToolSignature;
     v0?: AiToolSignature;
     windsurf?: AiToolSignature;
+    framer?: AiToolSignature;
   };
   suspiciousPatterns: string[];
   notes: string;
@@ -68,6 +69,20 @@ const AI_TOOL_PATTERNS = {
     suspiciousNames: ['generated', 'artifact', 'claude'],
     confidenceThreshold: 0.7
   },
+  framer: {
+    patterns: [
+      // Framer-specific patterns
+      /framer-motion/gi,
+      /framer\.com/gi,
+      /framer-website/gi,
+      /Published on Framer/gi,
+      // Framer hosting detection
+      /\.framer\.website/gi,
+      /framer-sites/gi
+    ],
+    suspiciousNames: ['framer', 'motion', 'animation'],
+    confidenceThreshold: 0.9
+  },
   copilot: {
     patterns: [
       // GitHub Copilot patterns
@@ -107,10 +122,40 @@ const AI_TOOL_PATTERNS = {
 
 export function analyzeCodeForVibecoding(
   files: { path: string; content: string }[],
-  gitHistory?: { commits: number; authors: number; avgCommitSize: number }
+  gitHistory?: { commits: number; authors: number; avgCommitSize: number },
+  url?: string
 ): VicecodingAnalysis {
   const allContent = files.map(f => f.content).join('\n');
   const filePaths = files.map(f => f.path);
+  
+  // First check URL for obvious platform detection
+  if (url) {
+    if (url.includes('.framer.website') || url.includes('framer.com')) {
+      return {
+        classification: 'VIBECODED',
+        overallConfidence: 0.95,
+        aiToolSignatures: {
+          framer: {
+            detected: true,
+            confidence: 0.95,
+            patterns: ['Hosted on Framer platform (.framer.website domain)']
+          }
+        },
+        suspiciousPatterns: ['Framer platform hosting detected from URL'],
+        notes: 'Built with Framer - clearly identified by .framer.website hosting domain.'
+      };
+    }
+    
+    if (url.includes('webflow.io') || url.includes('webflow.com')) {
+      return {
+        classification: 'VIBECODED',
+        overallConfidence: 0.95,
+        aiToolSignatures: {},
+        suspiciousPatterns: ['Webflow platform hosting detected'],
+        notes: 'Built with Webflow - identified by hosting domain.'
+      };
+    }
+  }
   
   const toolAnalysis: Record<string, AiToolSignature> = {};
   const suspiciousPatterns: string[] = [];

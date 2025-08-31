@@ -440,8 +440,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
           }
           
-          // For URL analysis, we don't have git history - be honest about this
-          const vibecodingAnalysis = analyzeCodeForVibecoding(realFiles, undefined);
+          // For URL analysis, we don't have git history - but pass the URL for platform detection
+          const vibecodingAnalysis = analyzeCodeForVibecoding(realFiles, undefined, appUrl);
           
           // Create provenance analysis for live app
           await storage.createProvenance({
