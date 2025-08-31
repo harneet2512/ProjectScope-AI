@@ -219,6 +219,42 @@ export function ProofCard({ artifact }: ProofCardProps) {
               </div>
             )}
 
+            {/* Infra Insights */}
+            {artifact.liveCheck && (
+              <div className="bg-muted/50 p-3 rounded-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium">Infrastructure</span>
+                  <Badge variant="outline" className="text-xs px-2 py-0">
+                    {artifact.source === 'github' ? 'Repository' : 'Live Site'}
+                  </Badge>
+                </div>
+                
+                {artifact.source === 'github' ? (
+                  // Show repository metrics for GitHub sources
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-muted-foreground">Commits:</span>
+                      <span className="ml-1 font-medium">
+                        {artifact.provenance?.commitProfile?.totalCommits || 'Unknown'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Authors:</span>
+                      <span className="ml-1 font-medium">
+                        {artifact.provenance?.commitProfile?.authorCount || 'Unknown'}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  // Show honest message for URL sources
+                  <div className="text-xs text-muted-foreground">
+                    <div className="mb-1">🔗 No linked repository found</div>
+                    <div>Repository may be private or not connected</div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* AI Summary Insights */}
             {artifact.summary && (
               <div className="bg-muted/50 p-3 rounded-lg">
