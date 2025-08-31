@@ -192,6 +192,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(mockUser);
   });
 
+  // Clear portfolio route for testing
+  app.delete("/api/portfolio/clear", async (req, res) => {
+    try {
+      const userId = "user-1";
+      await storage.clearUserArtifacts(userId);
+      res.json({ message: "Portfolio cleared successfully" });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to clear portfolio" });
+    }
+  });
+
   // Ingestion routes
   app.post("/api/ingest/github", async (req, res) => {
     try {
