@@ -1,0 +1,77 @@
+[
+  {
+    "name": "Python",
+    "synonyms": ["pandas", "numpy", "scikit-learn", "pytest", "pyproject", "django", "flask", "fastapi"],
+    "ontology_tag": "programming"
+  },
+  {
+    "name": "SQL",
+    "synonyms": ["postgres", "mysql", "sqlite", "window functions", "cte", "postgresql", "database"],
+    "ontology_tag": "database"
+  },
+  {
+    "name": "React",
+    "synonyms": ["next.js", "vite", "jsx", "tsx", "react-native", "hooks", "redux"],
+    "ontology_tag": "frontend"
+  },
+  {
+    "name": "Docker",
+    "synonyms": ["container", "dockerfile", "compose", "containerization", "kubernetes"],
+    "ontology_tag": "devops"
+  },
+  {
+    "name": "CI/CD",
+    "synonyms": ["github actions", "workflow", "pipeline", "ci", "jenkins", "gitlab-ci"],
+    "ontology_tag": "devops"
+  },
+  {
+    "name": "Data Pipelines",
+    "synonyms": ["airflow", "dbt", "etl", "elt", "spark", "kafka"],
+    "ontology_tag": "data"
+  },
+  {
+    "name": "Experimentation",
+    "synonyms": ["a/b test", "ab test", "experimentation", "metric lift", "statistical testing"],
+    "ontology_tag": "analytics"
+  },
+  {
+    "name": "Analytics",
+    "synonyms": ["pandas-profiling", "exploratory analysis", "cohort", "tableau", "power-bi"],
+    "ontology_tag": "analytics"
+  },
+  {
+    "name": "JavaScript",
+    "synonyms": ["node.js", "typescript", "es6", "express", "npm", "yarn"],
+    "ontology_tag": "programming"
+  },
+  {
+    "name": "Machine Learning",
+    "synonyms": ["tensorflow", "pytorch", "sklearn", "neural networks", "deep learning", "ml"],
+    "ontology_tag": "ai"
+  },
+  {
+    "name": "AWS",
+    "synonyms": ["ec2", "s3", "lambda", "rds", "cloudformation", "iam"],
+    "ontology_tag": "cloud"
+  },
+  {
+    "name": "Git",
+    "synonyms": ["version control", "github", "gitlab", "bitbucket", "merge", "rebase"],
+    "ontology_tag": "tools"
+  },
+  {
+    "name": "API Development",
+    "synonyms": ["rest", "graphql", "openapi", "swagger", "microservices"],
+    "ontology_tag": "backend"
+  },
+  {
+    "name": "Testing",
+    "synonyms": ["unit testing", "integration testing", "jest", "pytest", "tdd", "bdd"],
+    "ontology_tag": "quality"
+  },
+  {
+    "name": "Security",
+    "synonyms": ["oauth", "jwt", "encryption", "ssl", "vulnerability", "owasp"],
+    "ontology_tag": "security"
+  }
+]
