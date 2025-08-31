@@ -34,6 +34,7 @@ export interface IStorage {
   createArtifact(artifact: InsertArtifact): Promise<Artifact>;
   updateArtifactVisibility(id: string, visibility: 'PRIVATE' | 'SKILL_ONLY' | 'PUBLIC'): Promise<void>;
   deleteArtifact(id: string): Promise<void>;
+  clearUserArtifacts(userId: string): Promise<void>;
 
   // Skills
   getSkill(id: string): Promise<Skill | undefined>;
@@ -211,6 +212,16 @@ export class MemStorage implements IStorage {
     Array.from(this.prdReviews.entries()).forEach(([reviewId, review]) => {
       if (review.artifactId === id) this.prdReviews.delete(reviewId);
     });
+  }
+
+  async clearUserArtifacts(userId: string): Promise<void> {
+    // Get all artifacts for this user
+    const userArtifacts = Array.from(this.artifacts.values()).filter(artifact => artifact.userId === userId);
+    
+    // Delete each artifact and its related data
+    for (const artifact of userArtifacts) {
+      await this.deleteArtifact(artifact.id);
+    }
   }
 
   // Skills

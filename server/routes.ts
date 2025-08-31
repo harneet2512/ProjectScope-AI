@@ -209,6 +209,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const [, owner, repo] = repoMatch;
       
+      // Clear all previous artifacts for this user
+      await storage.clearUserArtifacts(userId);
+      
       const artifact = await storage.createArtifact({
         userId,
         source: "github",
@@ -333,6 +336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const domain = new URL(appUrl).hostname;
+      
+      // Clear all previous artifacts for this user
+      await storage.clearUserArtifacts(userId);
       
       const artifact = await storage.createArtifact({
         userId,
