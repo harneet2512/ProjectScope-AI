@@ -19,6 +19,8 @@ export interface ExtractedCode {
   externalScripts: string[];
   framework: string | null;
   buildTool: string | null;
+  routes: string[];
+  apiEndpoints: string[];
 }
 
 export class WebFetcher {
@@ -216,6 +218,40 @@ export class WebFetcher {
       externalScripts: jsContents,
       framework,
       buildTool,
+      routes: [],
+      apiEndpoints: [],
     };
+  }
+
+  // Discover internal routes from HTML links
+  discoverRoutes(html: string, baseUrl: string): string[] {
+    const linkRegex = /<a[^>]*href=["\']([\/][^"\']*)["\']/gi;
+    const routes = new Set<string>();
+    let match;
+
+    while ((match = linkRegex.exec(html)) !== null) {
+      const path = match[1];
+      if (path.startsWith('/') && !path.includes('http') && !path.includes('#')) {
+        routes.add(path);
+      }
+    }
+
+    return Array.from(routes).slice(0, 10); // Limit to 10 routes
+  }
+
+  // Detect API endpoints from JavaScript code
+  detectApiEndpoints(jsContents: string[]): string[] {
+    const endpoints = new Set<string>();
+    const allJs = jsContents.join('\n');
+    
+    // Look for fetch() calls and axios requests
+    const apiRegex = /(?:fetch|axios\.(?:get|post|put|delete))\(['"`](\/api\/[^'`"]+)['"`]/gi;
+    let match;
+    
+    while ((match = apiRegex.exec(allJs)) !== null) {
+      endpoints.add(match[1]);
+    }
+    
+    return Array.from(endpoints).slice(0, 10);
   }
 }

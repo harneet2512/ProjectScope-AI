@@ -13,6 +13,7 @@ import { z } from "zod";
 import { analyzeCodeForVibecoding } from "./services/vibecoding-detector";
 import { GitHubFetcher } from "./services/github-fetcher";
 import { WebFetcher } from "./services/web-fetcher";
+import { AIAnalyzer } from "./services/ai-analyzer";
 
 // Helper functions for real analysis
 function detectSkillsFromFiles(files: any[], dependencies: Record<string, any>): string[] {
@@ -230,19 +231,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const fetcher = new GitHubFetcher(githubToken);
           const repoData = await fetcher.fetchRepository(owner, repo);
 
-          // Create REAL summary based on actual files and repo info
-          const detectedSkills = detectSkillsFromFiles(repoData.files, repoData.dependencies);
-          const bullets = generateRealBullets(repoData);
-          
-          await storage.createSummary({
-            artifactId: artifact.id,
-            model: "gpt-4",
-            oneLiner: `${repo} - ${repoData.repoInfo.description || 'GitHub repository analysis'}`,
-            skills: detectedSkills,
-            bullets,
-            explanations: generateSkillExplanations(detectedSkills, repoData.files),
-            cacheKey: `summary-${artifact.id}`,
-          });
+          // REAL AI ANALYSIS using OpenAI
+          const openaiKey = process.env.OPENAI_API_KEY;
+          if (openaiKey) {
+            const aiAnalyzer = new AIAnalyzer(openaiKey);
+            const aiAnalysis = await aiAnalyzer.generateAnalysis({
+              codeFiles: repoData.files.map(f => ({ path: f.path, content: f.content })),
+              repoInfo: {
+                name: repoData.repoInfo.name,
+                description: repoData.repoInfo.description,
+                language: repoData.repoInfo.language,
+                stars: repoData.repoInfo.stars,
+                commits: repoData.commits.length,
+                authors: new Set(repoData.commits.map(c => c.author)).size,
+              }
+            });
+            
+            await storage.createSummary({
+              artifactId: artifact.id,
+              model: "gpt-4",
+              oneLiner: aiAnalysis.oneLiner,
+              skills: aiAnalysis.skills,
+              bullets: aiAnalysis.bullets,
+              explanations: aiAnalysis.explanations,
+              cacheKey: `summary-${artifact.id}`,
+            });
+          } else {
+            // Fallback to rule-based detection
+            const detectedSkills = detectSkillsFromFiles(repoData.files, repoData.dependencies);
+            const bullets = generateRealBullets(repoData);
+            
+            await storage.createSummary({
+              artifactId: artifact.id,
+              model: "rule-based",
+              oneLiner: `${repo} - ${repoData.repoInfo.description || 'GitHub repository analysis'}`,
+              skills: detectedSkills,
+              bullets: bullets,
+              explanations: generateSkillExplanations(detectedSkills, repoData.files),
+              cacheKey: `summary-${artifact.id}`,
+            });
+          }
 
           // REAL vibecoding analysis on actual files
           const realFiles = repoData.files.map(f => ({ path: f.path, content: f.content }));
@@ -322,25 +350,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const webFetcher = new WebFetcher();
           const webData = await webFetcher.fetchWebPage(appUrl);
           
-          // Create REAL live check with actual performance data
-          await storage.createLiveCheck({
-            artifactId: artifact.id,
-            appUrl,
-            statusCode: webData.performanceMetrics.statusCode,
-            sslOk: webData.performanceMetrics.sslOk,
-            ttfbMs: webData.performanceMetrics.ttfbMs,
-            totalBytes: webData.performanceMetrics.totalBytes,
-            isFullstack: webData.javascriptFiles.length > 0,
-            routes: [
-              { path: "/", status: webData.performanceMetrics.statusCode === 200 ? "OK" : "ERROR", lastChecked: new Date().toISOString() }
-            ],
-            apiEndpoints: [] // Would need additional analysis to detect API endpoints
-          });
-
           // REAL ANALYSIS: Fetch actual website source code
           const jsContents = await webFetcher.fetchJavaScriptContent(webData.javascriptFiles);
           const extractedCode = webFetcher.extractCodePatterns(webData.html, jsContents);
-          
+          const discoveredRoutes = webFetcher.discoverRoutes(webData.html, appUrl);
+          const apiEndpoints = webFetcher.detectApiEndpoints(jsContents);
+
           // Create files from real web content for analysis
           const realFiles = [
             {
@@ -356,6 +371,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
               content
             }))
           ];
+
+          // Create REAL live check with actual performance data
+          await storage.createLiveCheck({
+            artifactId: artifact.id,
+            appUrl,
+            statusCode: webData.performanceMetrics.statusCode,
+            sslOk: webData.performanceMetrics.sslOk,
+            ttfbMs: webData.performanceMetrics.ttfbMs,
+            totalBytes: webData.performanceMetrics.totalBytes,
+            isFullstack: webData.javascriptFiles.length > 0,
+            routes: [
+              {
+                path: "/",
+                status: webData.performanceMetrics.statusCode === 200 ? "OK" : "ERROR",
+                lastChecked: new Date().toISOString()
+              },
+              ...discoveredRoutes.map(route => ({
+                path: route,
+                status: "UNKNOWN", // Would need to check each route individually
+                lastChecked: new Date().toISOString()
+              }))
+            ],
+            apiEndpoints: apiEndpoints
+          });
+          
+          // REAL AI ANALYSIS for live URLs
+          const openaiKey = process.env.OPENAI_API_KEY;
+          if (openaiKey) {
+            const aiAnalyzer = new AIAnalyzer(openaiKey);
+            const aiAnalysis = await aiAnalyzer.generateAnalysis({
+              codeFiles: realFiles,
+              webData: {
+                html: webData.html,
+                performance: webData.performanceMetrics,
+                routes: discoveredRoutes,
+                apiEndpoints: apiEndpoints,
+                framework: extractedCode.framework || undefined,
+                buildTool: extractedCode.buildTool || undefined,
+              }
+            });
+            
+            await storage.createSummary({
+              artifactId: artifact.id,
+              model: "gpt-4",
+              oneLiner: aiAnalysis.oneLiner,
+              skills: aiAnalysis.skills,
+              bullets: aiAnalysis.bullets,
+              explanations: aiAnalysis.explanations,
+              cacheKey: `summary-${artifact.id}`,
+            });
+          }
           
           // Estimate git history from code patterns
           const estimatedGitHistory = {

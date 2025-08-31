@@ -1,0 +1,325 @@
+FEATURES TO IMPLEMENT (exact):
+
+Live Inspector (Playwright): collect status, SSL, TTFB, routes, API calls, headers, console errors, screenshot.
+
+Routes Summary (NEW): report routes_total and routes_ok (how many paths discovered vs. working).
+
+Provenance (“wireframer/vibecoded”): classify HAND_BUILT | AI_SEEDED_CUSTOMIZED | GENERATED | UNKNOWN using a config JSON and include a short rationale.
+
+AI layer: AI Summary endpoint using structured JSON output.
+
+(Optional) PRD Review endpoint (qualitative, no scores).
+
+Jupyter Notebook metric (NEW): if the provided target is a .ipynb (or no deploy but a notebook is supplied), detect it and report relevant code lines written (ignore markdown cells, ignore outputs/results, ignore error traces).
+
+Privacy defaults: Skill-Only / Private first; sharing requires explicit opt-in.
+
+LAST STEP: set the OPENAI_API_KEY secret.
+
+0) Repo layout & stack
+
+apps/api – FastAPI (Python 3.11), SQLAlchemy + Pydantic + Alembic, Postgres, Redis (RQ)
+
+apps/agent – Playwright (headless Chromium) + aiohttp (HTTP probe) + simple .ipynb parser
+
+apps/web – React + Vite + TypeScript + Tailwind + shadcn/ui
+
+infra/ – docker-compose.yml, Makefile, config/provenance_rules.json, skills.json (placeholder)
+
+Optional minio for screenshot storage
+
+Provide a README with run steps and screenshots placeholders.
+
+1) Data model (Postgres)
+live_audits(
+  id UUID PK,
+  url TEXT,
+  status_code INT,
+  ssl_ok BOOL,
+  ttfb_ms INT,
+  total_bytes INT,
+  page_title TEXT,
+  tech_stack JSONB,                 -- detected frameworks/hosts
+  api_endpoints JSONB,              -- [{method,path,status}]
+  routes JSONB,                     -- crawled internal links with status
+  routes_total INT,                 -- NEW: count of all discovered internal paths
+  routes_ok INT,                    -- NEW: count of working (2xx/3xx) internal paths
+  headers JSONB,                    -- key security headers present/missing
+  console_errors JSONB,             -- top N browser console errors
+  is_fullstack BOOL,                -- inferred from observed API calls
+  provenance_label TEXT,            -- HAND_BUILT | AI_SEEDED_CUSTOMIZED | GENERATED | UNKNOWN
+  provenance_rationale TEXT,
+  screenshot_url TEXT,
+  broken_links_pct REAL,
+  checked_at TIMESTAMPTZ DEFAULT now()
+);
+
+summaries(
+  id UUID PK,
+  audit_id UUID FK,
+  model TEXT,
+  one_liner TEXT,
+  skills JSONB,
+  bullets JSONB,
+  explanations JSONB,
+  cache_key TEXT,
+  created_at TIMESTAMPTZ
+);
+
+prd_reviews(                         -- OPTIONAL
+  id UUID PK,
+  artifact_id UUID,
+  problem TEXT,
+  user_journey TEXT,
+  scope TEXT,
+  metrics TEXT,
+  risks TEXT,
+  next_steps TEXT,
+  strengths TEXT,
+  created_at TIMESTAMPTZ
+);
+
+notebook_analyses(                   -- NEW: Jupyter notebook metric
+  id UUID PK,
+  source_url TEXT,
+  is_notebook BOOL,
+  code_cells_count INT,
+  md_cells_count INT,
+  code_loc INT,                      -- lines of code across code cells
+  ignored_output_cells INT,          -- outputs ignored (for clarity)
+  ignored_errors INT,                -- error traces ignored
+  analyzed_at TIMESTAMPTZ
+);
+
+shares(
+  id UUID PK,
+  target_id UUID,
+  scope TEXT,                        -- 'skill_only' | 'full'
+  token TEXT UNIQUE,
+  created_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ
+);
+
+2) API (FastAPI)
+
+POST /audit
+Body: { "url": "https://…" }
+Behavior: if url is an app URL, enqueue Live Inspector; if url points to a .ipynb (raw GitHub or direct), enqueue Notebook Analysis instead. Return { "audit_id" | "notebook_id" }.
+
+GET /audit/{id} → full JSON report for live_audits (if it’s a site audit).
+
+GET /audit/{id}/card → slim Live Card JSON: status, ssl_ok, ttfb_ms, is_fullstack, routes_total, routes_ok, broken_links_pct, stack, provenance_label + rationale, screenshot_url.
+
+POST /ai/summary/{audit_id} → call OpenAI (structured JSON) → save in summaries.
+
+GET /ai/summary/{audit_id} → latest summary.
+
+(Optional) POST /prd/review (text or file) → OpenAI structured JSON (no scores) → prd_reviews.
+
+POST /share { target_id, scope:'skill_only'|'full' } → create signed link (default skill_only).
+
+GET /share/{token} → return card respecting scope.
+
+GET /notebook/{notebook_id} → JSON of Notebook Analysis (if notebook path provided).
+
+GET /healthz
+
+3) Worker jobs (RQ)
+
+A) run_live_audit(url)
+
+HTTP probe: GET/HEAD → status_code, ssl_ok (TLS ok), ttfb_ms, total_bytes.
+
+Playwright (30s max):
+
+Collect console errors (cap N=50).
+
+Capture network (method, url, status, content-type); record same-origin XHR/fetch.
+
+Crawl top-nav + footer links (and sitemap.xml if present) up to 20 same-origin links:
+
+Build routes table: { path, status, contentType, isOK }.
+
+Compute routes_total (all discovered internal paths) and routes_ok (2xx/3xx).
+
+Compute broken_links_pct accordingly.
+
+Take one hero screenshot and save screenshot_url (MinIO optional).
+
+Full-stack inference: if any same-origin API call (e.g., /api/*, /graphql) with JSON 2xx → is_fullstack=true.
+
+Stack detection (tech_stack): detect Next.js (/_next/, x-vercel-id), Nuxt (/_nuxt/), Astro (/_astro/), Framer/Webflow/Wix assets, Vercel/Netlify headers, etc.
+
+Headers hygiene (headers): booleans for CSP, HSTS, XFO, Referrer-Policy, X-Content-Type-Options.
+
+API endpoints list: summarize observed GET endpoints only (no mutations).
+
+Provenance: load infra/config/provenance_rules.json; score matches; return provenance_label and provenance_rationale.
+
+Store all fields into live_audits.
+
+Guardrails: respect robots.txt; same-origin only; no POST; 60s/site cap; UA: pow-live-inspector/1.0; do not store page HTML.
+
+B) analyze_notebook(notebook_url) (NEW)
+
+Fetch the .ipynb JSON (GitHub raw or direct link).
+
+Parse cells; only count code cells:
+
+code_cells_count = number of cells where cell_type == "code".
+
+md_cells_count = number of cells where cell_type == "markdown".
+
+code_loc = sum of non-empty source lines across code cells only.
+
+Ignore: cell outputs (stdout, images, execution results), traceback error outputs, and markdown cells entirely.
+
+Save to notebook_analyses:
+
+is_notebook = true, code_cells_count, md_cells_count, code_loc, ignored_output_cells, ignored_errors.
+
+Return JSON that clearly states:
+
+“Detected Jupyter Notebook”
+
+“Code lines (only code cells): X”
+
+“Markdown cells ignored: Y, Outputs ignored: Z, Errors ignored: W”
+
+4) Provenance rules (config JSON)
+
+Create infra/config/provenance_rules.json:
+
+{
+  "fingerprints": {
+    "framer": ["framer.com", "framer-motion", "/framer/"],
+    "webflow": ["webflow.js", "w-embed", "w-container"],
+    "wix": ["static.parastorage.com", "wix:document"],
+    "next_vercel": ["/_next/", "x-vercel-id"],
+    "nuxt": ["/_nuxt/"],
+    "astro": ["/_astro/"],
+    "lovable": ["lovable", "lovable.config"],
+    "v0": ["v0", "v0.dev", "/blocks/"],
+    "wireframe_markers": ["generated by", "generator", "wireframe"]
+  },
+  "weights": {
+    "framer": 0.7, "webflow": 0.7, "wix": 0.7,
+    "next_vercel": 0.4, "nuxt": 0.4, "astro": 0.4,
+    "lovable": 0.8, "v0": 0.8, "wireframe_markers": 0.6
+  },
+  "thresholds": { "generated": 0.9, "ai_seeded": 0.6 }
+}
+
+
+Classifier behavior:
+
+score ≥ generated → GENERATED
+
+else score ≥ ai_seeded → AI_SEEDED_CUSTOMIZED
+
+else if stack present but low weight → HAND_BUILT
+
+else → UNKNOWN
+Always include provenance_rationale.
+
+5) OpenAI AI layer — AI Summary endpoint
+
+Endpoint: POST /ai/summary/{audit_id}
+
+Build signals object from live_audits (status, ssl, ttfb, is_fullstack, routes_total, routes_ok, broken_links_pct, stack, headers, provenance label + rationale).
+
+Call OpenAI Responses API with strict JSON schema:
+
+{
+  "type":"object",
+  "required":["one_liner","skills","evidence_points","confidence_explanations"],
+  "properties":{
+    "one_liner":{"type":"string","maxLength":220},
+    "skills":{"type":"array","items":{"type":"string"}},
+    "evidence_points":{"type":"array","items":{"type":"string","maxLength":180}},
+    "confidence_explanations":{"type":"object","additionalProperties":{"type":"string","maxLength":160}}
+  }
+}
+
+
+System prompt: “You are a concise, privacy-aware technical editor. Summarize for recruiters using only the provided signals. No PII or secrets.”
+
+(Optional) PRD Review endpoint (no scores)
+
+POST /prd/review → extract text (pdf/docx/md), run moderation/redaction, and output structured JSON with problem, user_journey, scope, metrics, risks, next_steps, noteworthy_strengths.
+
+6) Frontend (React + TS)
+
+/ – paste URL → create audit; list recent audits.
+
+/audit/:id – Live Card tabs:
+
+Overview: status, SSL, TTFB, stack chips, routes_total / routes_ok, broken-links %, screenshot.
+
+API: observed GET endpoints.
+
+Headers: CSP/HSTS/XFO/Referrer-Policy booleans.
+
+Provenance: label + rationale (neutral, non-punitive).
+
+Summary: AI one-liner + 3–5 bullets + skills.
+
+Share: default Skill-Only; Full Proof requires explicit opt-in.
+
+If an .ipynb was analyzed instead of a site, show a Notebook panel:
+
+“Detected Jupyter Notebook”
+
+“Code cells: N, Markdown cells: M”
+
+“Code lines (only code cells): X”
+
+Note: “Markdown, outputs/results, and error traces were ignored.”
+
+Copy (privacy-first):
+
+“Read-only checks. We never attack or mutate.”
+
+“Provenance is informational — great apps are hand-built, AI-assisted, or both.”
+
+“Before you share: review exactly what others will see.”
+
+7) Privacy defaults (must implement)
+
+All audits/analyses are PRIVATE by default.
+
+Share dialog defaults to Skill-Only; Full Proof requires explicit consent.
+
+Store only minimal metadata + one screenshot; never store page HTML or notebook outputs.
+
+8) Dev orchestration
+
+docker-compose.yml for api, agent, web, postgres, redis (and optional minio).
+
+Makefile with make up, make down, make test, make fmt.
+
+.env.example with placeholders.
+
+9) Acceptance checks
+
+/audit returns a site report in ≤60s median, with routes_total and routes_ok populated.
+
+Live Inspector collects status, SSL, TTFB, routes, API calls, headers, console errors, screenshot.
+
+Provenance label + rationale returned using the config JSON.
+
+POST /ai/summary/{audit_id} returns strict JSON matching the schema.
+
+(If .ipynb) Notebook Analysis returns code_lines (only code cells), plus counts of code vs markdown cells; outputs/errors ignored.
+
+Sharing requires explicit opt-in; Skill-Only is the default.
+
+FINAL STEP — set secret
+
+Add your OpenAI key in Replit Secrets:
+
+Key: OPENAI_API_KEY
+
+Value: (your key)
+
+(Do not hardcode keys. Use Replit Secrets only.)
