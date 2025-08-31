@@ -423,15 +423,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
           }
           
-          // Estimate git history from code patterns
-          const estimatedGitHistory = {
-            commits: estimateCommitsFromCode(realFiles),
-            authors: 1, // Can't determine from live site
-            avgCommitSize: Math.round(realFiles.reduce((sum, f) => sum + f.content.length, 0) / realFiles.length)
-          };
-
-          // Analyze for AI generation using REAL code
-          const vibecodingAnalysis = analyzeCodeForVibecoding(realFiles, estimatedGitHistory);
+          // For URL analysis, we don't have git history - be honest about this
+          const vibecodingAnalysis = analyzeCodeForVibecoding(realFiles, undefined);
           
           // Create provenance analysis for live app
           await storage.createProvenance({
@@ -443,7 +436,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               aiToolSignatures: vibecodingAnalysis.aiToolSignatures,
               suspiciousPatterns: vibecodingAnalysis.suspiciousPatterns
             },
-            commitProfile: { totalCommits: estimatedGitHistory.commits, authorCount: estimatedGitHistory.authors, avgCommitSize: estimatedGitHistory.avgCommitSize },
+            commitProfile: { totalCommits: 0, authorCount: 0, avgCommitSize: 0 },
             styleEntropy: calculateWebStyleEntropy(realFiles),
             confidence: vibecodingAnalysis.overallConfidence,
             notes: vibecodingAnalysis.notes

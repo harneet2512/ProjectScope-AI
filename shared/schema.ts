@@ -81,7 +81,7 @@ export const liveChecks = pgTable("live_checks", {
   ttfbMs: integer("ttfb_ms"),
   totalBytes: integer("total_bytes"),
   isFullstack: boolean("is_fullstack"),
-  routes: jsonb("routes").$type<Record<string, any>[]>(),
+  routes: jsonb("routes").$type<Array<{path: string; status: string; lastChecked: string}>>(),
   apiEndpoints: jsonb("api_endpoints").$type<string[]>(),
   checkedAt: timestamp("checked_at").defaultNow(),
 });
@@ -103,7 +103,7 @@ export const provenance = pgTable("provenance", {
     };
     suspiciousPatterns?: string[];
   }>(),
-  commitProfile: jsonb("commit_profile").$type<Record<string, any>>(),
+  commitProfile: jsonb("commit_profile").$type<{totalCommits: number; authorCount: number; avgCommitSize: number}>(),
   styleEntropy: real("style_entropy"),
   confidence: real("confidence"),
   notes: text("notes"),

@@ -200,7 +200,7 @@ export function analyzeCodeForVibecoding(
   }
   
   // Factor in git history if available
-  if (gitHistory) {
+  if (gitHistory && gitHistory.commits > 0) {
     if (gitHistory.commits < 5) {
       overallConfidence = Math.max(overallConfidence - 0.2, 0.1);
       notes += ` Few commits (${gitHistory.commits}) may indicate rapid generation.`;
@@ -208,6 +208,11 @@ export function analyzeCodeForVibecoding(
       overallConfidence = Math.min(overallConfidence + 0.1, 1.0);
       notes += ` Progressive development with ${gitHistory.commits} commits suggests iterative building.`;
     }
+  } else {
+    // No git history available - be honest about limitations
+    overallConfidence = 0.1; // Very low confidence without repo data
+    classification = 'AI_SEEDED_CUSTOMIZED'; // Conservative assumption
+    notes = `Cannot determine if built with Framer, Lovable, or other tools. No repository access for proper analysis. Static code analysis has severe limitations.`;
   }
   
   return {
