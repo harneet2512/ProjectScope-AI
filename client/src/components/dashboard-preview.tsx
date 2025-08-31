@@ -80,19 +80,19 @@ const mockProofCards = [
   },
   {
     id: "provenance",
-    title: "Weather Dashboard",
-    subtitle: "1 week ago",
+    title: "E-commerce Site",
+    subtitle: "2 days ago",
     icon: Fingerprint,
-    iconColor: "text-orange-500",
-    iconBg: "bg-orange-500/10",
-    status: { label: "Hand-built", color: "bg-blue-500/10 text-blue-500" },
-    description: "Build origin analysis shows original development patterns",
+    iconColor: "text-purple-500",
+    iconBg: "bg-purple-500/10",
+    status: { label: "AI Generated", color: "bg-purple-500/10 text-purple-500" },
+    description: "Vibecoding analysis detected AI tool signatures",
     provenanceChecks: [
-      { text: "Progressive commit history", status: "success" },
-      { text: "Consistent coding style", status: "success" },
-      { text: "Custom component architecture", status: "success" }
+      { text: "Lovable patterns detected", status: "warning" },
+      { text: "Template-based structure", status: "warning" },
+      { text: "Minimal commit history (3 commits)", status: "warning" }
     ],
-    note: "Great products are hand-built, AI-assisted, or both."
+    note: "AI-generated code can still demonstrate technical understanding when customized."
   },
   {
     id: "prd",

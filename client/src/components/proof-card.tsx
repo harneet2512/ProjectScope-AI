@@ -64,9 +64,11 @@ const getConfidenceColor = (confidence: string) => {
 const getClassificationColor = (classification: string) => {
   switch (classification) {
     case 'HAND_BUILT':
-      return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+      return 'bg-green-500/10 text-green-500 border-green-500/20';
     case 'AI_SEEDED_CUSTOMIZED':
-      return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
+      return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+    case 'VIBECODED':
+      return 'bg-purple-500/10 text-purple-500 border-purple-500/20';
     case 'GENERATED':
       return 'bg-orange-500/10 text-orange-500 border-orange-500/20';
     default:
@@ -254,7 +256,8 @@ export function ProofCard({ artifact }: ProofCardProps) {
                     className={`text-xs px-2 py-0 ${getClassificationColor(artifact.provenance.classification)}`}
                     data-testid={`badge-provenance-${artifact.id}`}
                   >
-                    {artifact.provenance.classification.replace('_', ' ')}
+                    {artifact.provenance.classification === 'VIBECODED' ? 'AI Generated' : 
+                     artifact.provenance.classification.replace('_', ' ')}
                   </Badge>
                 </div>
                 <div className="flex items-center space-x-2">

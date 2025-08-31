@@ -7,7 +7,7 @@ import { z } from "zod";
 export const sourceEnum = pgEnum('source', ['github', 'upload', 'kaggle', 'url']);
 export const visibilityEnum = pgEnum('visibility', ['PRIVATE', 'SKILL_ONLY', 'PUBLIC']);
 export const confidenceEnum = pgEnum('confidence', ['HIGH', 'MEDIUM', 'EMERGING']);
-export const classificationEnum = pgEnum('classification', ['HAND_BUILT', 'AI_SEEDED_CUSTOMIZED', 'GENERATED']);
+export const classificationEnum = pgEnum('classification', ['HAND_BUILT', 'AI_SEEDED_CUSTOMIZED', 'VIBECODED', 'GENERATED']);
 
 // Tables
 export const users = pgTable("users", {
@@ -90,7 +90,19 @@ export const provenance = pgTable("provenance", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   artifactId: varchar("artifact_id").notNull().references(() => artifacts.id),
   classification: classificationEnum("classification").notNull(),
-  fingerprints: jsonb("fingerprints").$type<Record<string, any>>(),
+  fingerprints: jsonb("fingerprints").$type<{
+    templateDetected?: boolean;
+    generatedFiles?: string[];
+    aiToolSignatures?: {
+      lovable?: { detected: boolean; confidence: number; patterns: string[] };
+      cursor?: { detected: boolean; confidence: number; patterns: string[] };
+      claude?: { detected: boolean; confidence: number; patterns: string[] };
+      copilot?: { detected: boolean; confidence: number; patterns: string[] };
+      v0?: { detected: boolean; confidence: number; patterns: string[] };
+      windsurf?: { detected: boolean; confidence: number; patterns: string[] };
+    };
+    suspiciousPatterns?: string[];
+  }>(),
   commitProfile: jsonb("commit_profile").$type<Record<string, any>>(),
   styleEntropy: real("style_entropy"),
   confidence: real("confidence"),

@@ -19,7 +19,8 @@ import {
   Clock,
   Code,
   Database,
-  Shield
+  Shield,
+  TriangleAlert
 } from "lucide-react";
 
 export default function Artifact() {
@@ -309,21 +310,56 @@ export default function Artifact() {
                   </div>
                   
                   <div>
-                    <h4 className="font-medium mb-3">Analysis Details</h4>
-                    <div className="space-y-2">
-                      <div className="flex items-center space-x-2">
-                        <CheckCircle className="w-4 h-4 text-green-500" />
-                        <span className="text-sm">Progressive commit history</span>
+                    <h4 className="font-medium mb-3">AI Tool Detection</h4>
+                    {artifact.provenance.fingerprints?.aiToolSignatures ? (
+                      <div className="space-y-3">
+                        {Object.entries(artifact.provenance.fingerprints.aiToolSignatures).map(([tool, sig]) => (
+                          <div key={tool} className="border border-border rounded-lg p-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="font-medium capitalize">{tool}</span>
+                              <Badge 
+                                variant={sig.detected ? "destructive" : "outline"}
+                                className="text-xs"
+                              >
+                                {sig.detected ? 'DETECTED' : 'Not Found'}
+                              </Badge>
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              Confidence: {Math.round(sig.confidence * 100)}%
+                            </div>
+                            {sig.patterns.length > 0 && (
+                              <div className="mt-2">
+                                <details className="text-xs">
+                                  <summary className="cursor-pointer text-accent hover:text-accent/80">
+                                    Show patterns ({sig.patterns.length})
+                                  </summary>
+                                  <ul className="mt-1 space-y-1 text-muted-foreground ml-4">
+                                    {sig.patterns.slice(0, 3).map((pattern, i) => (
+                                      <li key={i}>• {pattern}</li>
+                                    ))}
+                                  </ul>
+                                </details>
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <CheckCircle className="w-4 h-4 text-green-500" />
-                        <span className="text-sm">Consistent coding style</span>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center space-x-2">
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          <span className="text-sm">Progressive commit history</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          <span className="text-sm">Consistent coding style</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          <span className="text-sm">Custom component architecture</span>
+                        </div>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <CheckCircle className="w-4 h-4 text-green-500" />
-                        <span className="text-sm">Custom component architecture</span>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
                   <div>
@@ -340,10 +376,28 @@ export default function Artifact() {
                     </div>
                   )}
 
+                  {/* Suspicious Patterns */}
+                  {artifact.provenance.fingerprints?.suspiciousPatterns && 
+                   artifact.provenance.fingerprints.suspiciousPatterns.length > 0 && (
+                    <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-lg">
+                      <h5 className="font-medium mb-2 text-yellow-700 dark:text-yellow-400">
+                        <TriangleAlert className="w-4 h-4 inline mr-2" />
+                        Suspicious Patterns
+                      </h5>
+                      <ul className="text-sm text-yellow-600 dark:text-yellow-300 space-y-1">
+                        {artifact.provenance.fingerprints.suspiciousPatterns.slice(0, 3).map((pattern, i) => (
+                          <li key={i}>• {pattern}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="bg-accent/10 border border-accent/20 p-4 rounded-lg">
                     <p className="text-sm text-accent">
                       <Shield className="w-4 h-4 inline mr-2" />
-                      Great products are hand-built, AI-assisted, or both.
+                      {artifact.provenance.classification === 'VIBECODED' 
+                        ? 'AI-generated code can still demonstrate technical understanding when customized.' 
+                        : 'Great products are hand-built, AI-assisted, or both.'}
                     </p>
                   </div>
                 </CardContent>
