@@ -1,0 +1,183 @@
+Yes—proceed. Here’s exactly how to implement it so you don’t rewrite the current app:
+
+Decisions (answering your questions)
+
+Proceed with the full agent orchestrator: ✅ Yes.
+
+Architecture choice: Use the Python-based agent core as a sidecar (FastAPI + RQ workers) and integrate with the existing TypeScript backend via HTTP and shared Postgres/Redis. Do not replace the TS backend; keep all current tools working.
+
+Scope: Add the autonomous orchestration layer on top of the existing analyzers (Live Inspector, Repo, Notebook, AI Summary).
+
+Implementation plan (incremental, safe, demoable)
+Phase 1 — Sidecar service + data model
+
+New service: apps/agent_core (Python 3.11)
+
+Dependencies: fastapi, pydantic, redis, rq, psycopg, httpx, tenacity (retry), uvicorn.
+
+DB migration (add table):
+
+create table agent_runs (
+  id uuid primary key,
+  artifact_id uuid null,
+  input jsonb not null,
+  plan jsonb,
+  tool_trace jsonb default '[]'::jsonb,
+  status text not null default 'queued', -- queued|running|succeeded|partial|failed
+  report jsonb,
+  created_at timestamptz default now(),
+  completed_at timestamptz
+);
+
+
+Queues: add agent RQ queue (reuse your existing Redis).
+
+Phase 2 — Contracts (no rewrites)
+
+Expose/consume these HTTP contracts (the TS backend keeps its current endpoints; the agent calls them):
+
+Agent API (new, Python)
+
+POST /agent/run
+
+{
+  "mode": "auto",                 // auto|live_only|repo_only|notebook_only
+  "artifact_id": "optional-uuid",
+  "url": "https://app.example",
+  "repo_url": "https://github.com/u/r",
+  "notebook_url": "https://raw.githubusercontent.com/.../nb.ipynb",
+  "visibility": "PRIVATE"         // default PRIVATE
+}
+
+
+→ returns { "run_id": "uuid" }.
+
+GET /agent/run/{run_id} → returns { status, plan, tool_trace, report? }.
+
+Calls the existing TS backend (expected to exist already)
+
+Live audit enqueue & fetch:
+
+POST /audit/live { artifact_id, url } → { job_id }
+
+GET /live/{artifact_id} → last JSON result (status, headers, routes, api_endpoints, provenance, screenshot_url, routes_total, routes_ok…)
+
+Repo ingestion & analysis:
+
+POST /ingest/github { artifact_id, repo_url } → { job_id }
+
+POST /analyze/repo/{artifact_id} → { ok: true }
+
+GET /repo/{artifact_id} → last repo analysis JSON (ci/tests indicators, languages, cadence…)
+
+Notebook:
+
+POST /analyze/notebook { artifact_id, notebook_url } or upload API
+
+GET /notebook/{artifact_id} → notebook metrics JSON (code_loc = code cells only)
+
+AI Summary:
+
+POST /ai/summary/{artifact_id} → { ok: true }
+
+GET /ai/summary/{artifact_id} → summary JSON
+
+If any of these are missing on the TS backend, stub them minimally (same shapes) to avoid churn.
+
+Phase 3 — Agent Orchestrator (planner + runner)
+
+Planner (deterministic):
+
+If mode=auto:
+
+include Live if url,
+
+include Repo if repo_url,
+
+include Notebook if notebook_url or recent upload exists.
+
+Append Provenance (computed from Live) and AI Summary (from combined signals).
+
+Save the ordered plan into agent_runs.plan.
+
+Runner (RQ worker agent queue):
+
+State machine: PLAN → GATHER → ANALYZE → SUMMARIZE → COMPLETE/FAIL.
+
+Tool wrappers (HTTP clients) with tenacity retries and per-step timeouts:
+
+run_live(url, artifact_id)
+
+run_repo(repo_url, artifact_id)
+
+run_notebook(notebook_url, artifact_id)
+
+run_summary(artifact_id)
+
+Poll TS endpoints until each step produces a result (bounded retries).
+
+Append each step result (or failure) to tool_trace.
+
+Merging into an Agent Report (stored in agent_runs.report):
+
+{
+  "subject": { "url": "...", "repo_url": "...", "notebook_url": "..." },
+  "live": { "status_code":..., "ssl_ok":..., "ttfb_ms":..., "routes_total":..., "routes_ok":..., "broken_links_pct":..., "headers": {...}, "api_endpoints":[...], "tech_stack":[...], "provenance": {"label":"...", "confidence":0.78, "rationale":"..."}, "screenshot_url":"..." },
+  "repo": { "ci_present":..., "tests_present":..., "languages": {...}, "commit_cadence_90d":..., "owners": {...} },
+  "notebook": { "is_notebook": true, "code_loc": 123, "code_cells_count": 7, "md_cells_count": 4 },
+  "summary": { "one_liner":"...", "skills":[...], "bullets":[...], "confidence_explanations": {...} },
+  "privacy": { "visibility": "PRIVATE" },
+  "meta": { "duration_ms":  , "tool_calls":  , "partial": false }
+}
+
+Phase 4 — UI hooks (minimal)
+
+Add a “Run Agent (Auto)” button on the existing add-artifact flow.
+
+New Agent tab on artifact detail:
+
+Shows plan, live step status, and final merged Agent Report.
+
+“Re-run Agent” button → new agent_runs record (also writes a history snapshot).
+
+Timeouts, guardrails, and reliability
+
+Per step max: Live 90s, Repo 45s, Notebook 20s, Summary 15s.
+
+Whole run cap: 3 minutes; if exceeded, mark partial with whatever succeeded.
+
+Crawl same-origin only, obey robots.txt, never POST, limit to 20 internal links.
+
+If a step fails after retries, continue with remaining steps; mark status partial.
+
+Environment variables (add to Replit Secrets)
+
+OPENAI_API_KEY (already used by TS API or by agent—wherever you host the summary call)
+
+GITHUB_TOKEN (optional; for repo rate-limit bump)
+
+DATABASE_URL, REDIS_URL, and any internal service base URLs:
+
+TS_API_BASE=http://api:3000 (or whatever your TS service name is in docker-compose)
+
+AGENT_API_BASE=http://agent_core:8000 (new sidecar)
+
+Acceptance criteria (agent layer)
+
+POST /agent/run with a URL only returns a run_id; within the cap, GET /agent/run/{id} → status:"succeeded" with Live section (routes_total/routes_ok included), provenance, and summary.
+
+With repo_url as well, the report merges Repo signals.
+
+With notebook_url only, the report includes notebook code_loc (code cells only).
+
+Failures produce status:"partial" and never fabricate data; tool_trace shows what failed and why.
+
+Privacy: runs are PRIVATE by default; sharing still requires opt-in via your existing share flow.
+
+Why this approach
+
+No rewrite: the TS backend remains in place; we add a Python agent sidecar specialized for orchestration/retries.
+
+Composable: if later you move tools into Python, the agent already sits in that ecosystem; if you keep TS tools, the HTTP contract remains clean.
+
+Demoable: you get a single “Run Agent” button and a one-glance Agent Report—perfect for APB.

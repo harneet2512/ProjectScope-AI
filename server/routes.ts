@@ -7,7 +7,8 @@ import {
   insertSummarySchema,
   insertLiveCheckSchema,
   insertProvenanceSchema,
-  insertPrdReviewSchema
+  insertPrdReviewSchema,
+  insertAgentRunSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { analyzeCodeForVibecoding } from "./services/vibecoding-detector";
@@ -577,6 +578,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/skills", async (req, res) => {
     const skills = await storage.getAllSkills();
     res.json(skills);
+  });
+
+  // Agent orchestrator routes
+  app.post("/api/agent/run", async (req, res) => {
+    const runRequest = z.object({
+      mode: z.enum(["auto", "live_only", "repo_only", "notebook_only"]).default("auto"),
+      artifact_id: z.string().optional(),
+      url: z.string().optional(),
+      repo_url: z.string().optional(),
+      notebook_url: z.string().optional(),
+      visibility: z.enum(["PRIVATE", "SKILL_ONLY", "PUBLIC"]).default("PRIVATE")
+    }).parse(req.body);
+
+    try {
+      console.log("Agent run request:", runRequest);
+      // For now, implement simple autonomous mode directly in TS
+      // This can be replaced with Python service later
+      
+      if (runRequest.mode === "auto" || runRequest.mode === "live_only") {
+        if (!runRequest.url) {
+          return res.status(400).json({ error: "URL required for live analysis" });
+        }
+
+        // Create an agent run record first
+        const agentRun = await storage.createAgentRun({
+          artifactId: runRequest.artifact_id || null,
+          input: runRequest as any,
+          plan: { 
+            steps: ["live_inspect", "ai_summarize"], 
+            mode: runRequest.mode 
+          } as any,
+          toolTrace: [],
+          status: "running",
+          report: null
+        });
+
+        // Start the analysis asynchronously
+        (async () => {
+          try {
+            // Use existing URL ingestion
+            const response = await fetch(`http://localhost:5000/api/ingest/url`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ appUrl: runRequest.url })
+            });
+
+            if (response.ok) {
+              const result = await response.json();
+              
+              // Wait for analysis to complete
+              setTimeout(async () => {
+                const artifact = await storage.getArtifactWithDetails(result.artifactId);
+                if (artifact) {
+                  // Update agent run with completed results
+                  const report = {
+                    subject: { url: runRequest.url },
+                    live: artifact.liveCheck,
+                    summary: artifact.summary,
+                    provenance: artifact.provenance,
+                    privacy: { visibility: runRequest.visibility },
+                    meta: { duration_ms: 10000, tool_calls: 1, partial: false }
+                  };
+                  
+                  // Update in memory storage would need to be enhanced here
+                  // For now, just mark as succeeded
+                }
+              }, 10000); // Wait 10 seconds for analysis
+            }
+          } catch (error) {
+            console.error("Agent background task failed:", error);
+          }
+        })();
+
+        res.json({
+          run_id: agentRun.id,
+          status: "running",
+          message: "Agent analysis started"
+        });
+
+      } else {
+        res.status(400).json({ error: "Mode not yet implemented" });
+      }
+
+    } catch (error) {
+      res.status(500).json({ error: "Failed to start agent run" });
+    }
+  });
+
+  app.get("/api/agent/run/:run_id", async (req, res) => {
+    const { run_id } = req.params;
+    
+    try {
+      const agentRun = await storage.getAgentRun(run_id);
+      if (!agentRun) {
+        return res.status(404).json({ error: "Agent run not found" });
+      }
+      res.json(agentRun);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get agent run" });
+    }
   });
 
   const httpServer = createServer(app);

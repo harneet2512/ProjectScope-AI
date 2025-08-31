@@ -15,6 +15,8 @@ import {
   type InsertProvenance,
   type PrdReview, 
   type InsertPrdReview,
+  type AgentRun,
+  type InsertAgentRun,
   type ArtifactWithDetails
 } from "@shared/schema";
 import { randomUUID } from "crypto";
@@ -62,6 +64,10 @@ export interface IStorage {
   // PRD Reviews
   getArtifactPrdReview(artifactId: string): Promise<PrdReview | undefined>;
   createPrdReview(prdReview: InsertPrdReview): Promise<PrdReview>;
+
+  // Agent Runs
+  getAgentRun(id: string): Promise<AgentRun | undefined>;
+  createAgentRun(agentRun: InsertAgentRun): Promise<AgentRun>;
 }
 
 export class MemStorage implements IStorage {
@@ -73,6 +79,7 @@ export class MemStorage implements IStorage {
   private liveChecks: Map<string, LiveCheck> = new Map();
   private provenance: Map<string, Provenance> = new Map();
   private prdReviews: Map<string, PrdReview> = new Map();
+  private agentRuns: Map<string, AgentRun> = new Map();
 
   constructor() {
     // Seed some initial skills
@@ -372,6 +379,23 @@ export class MemStorage implements IStorage {
     };
     this.prdReviews.set(id, prdReview);
     return prdReview;
+  }
+
+  // Agent Runs
+  async getAgentRun(id: string): Promise<AgentRun | undefined> {
+    return this.agentRuns.get(id);
+  }
+
+  async createAgentRun(insertAgentRun: InsertAgentRun): Promise<AgentRun> {
+    const id = randomUUID();
+    const agentRun: AgentRun = { 
+      ...insertAgentRun, 
+      id, 
+      createdAt: new Date(),
+      completedAt: null
+    };
+    this.agentRuns.set(id, agentRun);
+    return agentRun;
   }
 }
 

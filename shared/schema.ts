@@ -123,6 +123,18 @@ export const prdReviews = pgTable("prd_reviews", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const agentRuns = pgTable("agent_runs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  artifactId: varchar("artifact_id").references(() => artifacts.id),
+  input: jsonb("input").$type<Record<string, any>>().notNull(),
+  plan: jsonb("plan").$type<Record<string, any>>(),
+  toolTrace: jsonb("tool_trace").$type<Array<Record<string, any>>>().default(sql`'[]'::jsonb`),
+  status: text("status").notNull().default('queued'),
+  report: jsonb("report").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -165,6 +177,12 @@ export const insertPrdReviewSchema = createInsertSchema(prdReviews).omit({
   createdAt: true,
 });
 
+export const insertAgentRunSchema = createInsertSchema(agentRuns).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -189,6 +207,9 @@ export type InsertProvenance = z.infer<typeof insertProvenanceSchema>;
 
 export type PrdReview = typeof prdReviews.$inferSelect;
 export type InsertPrdReview = z.infer<typeof insertPrdReviewSchema>;
+
+export type AgentRun = typeof agentRuns.$inferSelect;
+export type InsertAgentRun = z.infer<typeof insertAgentRunSchema>;
 
 // Extended types for frontend
 export type ArtifactWithDetails = Artifact & {

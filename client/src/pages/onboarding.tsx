@@ -10,7 +10,7 @@ import { Navbar } from "@/components/navbar";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, Github, Globe, FileText, Plus } from "lucide-react";
+import { Upload, Github, Globe, FileText, Plus, Zap } from "lucide-react";
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
@@ -88,6 +88,29 @@ export default function Onboarding() {
     },
   });
 
+  const agentMutation = useMutation({
+    mutationFn: async (agentData: { mode: string; url?: string; repo_url?: string; visibility: string }) => {
+      const response = await apiRequest("POST", "/api/agent/run", agentData);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Agent Analysis Started",
+        description: "Autonomous analysis is running. Check your dashboard for results.",
+      });
+      queryClient.removeQueries({ queryKey: ["/api/portfolio"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolio"] });
+      setTimeout(() => setLocation("/dashboard"), 1500);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to start agent analysis. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleGithubSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -116,6 +139,22 @@ export default function Onboarding() {
     }
   };
 
+  const handleAgentSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const url = formData.get("agentUrl") as string;
+    const repo_url = formData.get("agentRepoUrl") as string;
+    
+    if (url || repo_url) {
+      agentMutation.mutate({ 
+        mode: "auto", 
+        url: url || undefined,
+        repo_url: repo_url || undefined,
+        visibility: "PRIVATE" 
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -134,7 +173,78 @@ export default function Onboarding() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          
+          {/* Agent Auto Analysis Card */}
+          <Card className={`cursor-pointer transition-all duration-300 hover:scale-105 gradient-border glass-effect ${activeCard === 'agent' ? 'ring-2 ring-primary' : ''} md:col-span-2 lg:col-span-1`}>
+            <CardHeader className="text-center">
+              <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <Zap className="w-8 h-8 text-white" />
+              </div>
+              <CardTitle className="text-xl">Run Agent (Auto)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground text-sm mb-4 text-center">
+                Autonomous analysis of live apps and repositories
+              </p>
+              
+              {activeCard === 'agent' ? (
+                <form onSubmit={handleAgentSubmit} className="space-y-4">
+                  <div>
+                    <Label htmlFor="agentUrl">Live URL (Optional)</Label>
+                    <Input
+                      id="agentUrl"
+                      name="agentUrl"
+                      placeholder="https://your-app.com"
+                      data-testid="input-agent-url"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="agentRepoUrl">Repo URL (Optional)</Label>
+                    <Input
+                      id="agentRepoUrl"
+                      name="agentRepoUrl"
+                      placeholder="https://github.com/user/repo"
+                      data-testid="input-agent-repo"
+                    />
+                  </div>
+                  <Button 
+                    type="submit" 
+                    className="w-full bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700" 
+                    disabled={agentMutation.isPending}
+                    data-testid="button-agent-submit"
+                  >
+                    {agentMutation.isPending ? "Agent Running..." : "Run Agent Analysis"}
+                  </Button>
+                </form>
+              ) : (
+                <Button 
+                  onClick={() => setActiveCard('agent')} 
+                  variant="outline" 
+                  className="w-full"
+                  data-testid="button-agent-connect"
+                >
+                  <Zap className="w-4 h-4 mr-2" />
+                  Run Agent (Auto)
+                </Button>
+              )}
+
+              <div className="space-y-2 text-xs text-muted-foreground mt-4">
+                <div className="flex items-center">
+                  <div className="w-2 h-2 bg-accent rounded-full mr-2"></div>
+                  <span>Autonomous planning</span>
+                </div>
+                <div className="flex items-center">
+                  <div className="w-2 h-2 bg-accent rounded-full mr-2"></div>
+                  <span>Multi-tool orchestration</span>
+                </div>
+                <div className="flex items-center">
+                  <div className="w-2 h-2 bg-accent rounded-full mr-2"></div>
+                  <span>Comprehensive reports</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
           {/* GitHub Profile Card */}
           <Card className={`cursor-pointer transition-all duration-300 hover:scale-105 gradient-border glass-effect ${activeCard === 'github' ? 'ring-2 ring-primary' : ''}`}>
             <CardHeader className="text-center">
