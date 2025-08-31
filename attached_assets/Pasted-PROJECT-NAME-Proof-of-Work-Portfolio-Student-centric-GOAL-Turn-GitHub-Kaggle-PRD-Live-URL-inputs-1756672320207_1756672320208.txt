@@ -1,0 +1,359 @@
+PROJECT NAME: Proof-of-Work Portfolio (Student-centric)
+GOAL: Turn GitHub/Kaggle/PRD/Live URL inputs into Proof Cards:
+
+Infra Card (repo metrics & notebooks)
+
+Live Card (deployment checks, static vs full-stack, routes)
+
+AI Summary Card (structured JSON output)
+
+Provenance Card (hand-built vs AI-seeded vs generated)
+
+PRD Review Card (qualitative, non-scored feedback)
+
+0) Tech & Repo Setup
+
+Monorepo with these packages:
+
+apps/api – FastAPI (Python 3.11), SQLAlchemy + Alembic, Postgres, Redis (RQ), pgvector (optional)
+
+apps/worker – RQ worker for ingest/analyze/probe/provenance/prd-review jobs
+
+apps/agent – Deployment agent with Playwright (headless) + aiohttp
+
+apps/web – React + Vite + TypeScript + Tailwind + shadcn/ui + Recharts + D3
+
+infra/ – Dockerfiles, docker-compose.yml, Makefile, skills.json
+
+Provide production-ready README.md with run instructions and screenshots placeholders.
+
+1) Environment & Dev Orchestration
+
+Create docker-compose.yml with services:
+
+api, worker, agent, web, postgres, redis, minio (S3-compatible)
+
+Networks & volumes configured; healthchecks added.
+Add Makefile targets:
+
+make up        # docker compose up --build
+make down      # docker compose down -v
+make seed      # seed example artifacts
+make test      # run unit + e2e tests
+make fmt       # formatters
+
+
+.env.example (root):
+
+OPENAI_API_KEY=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+JWT_SECRET=change_me
+DATABASE_URL=postgresql://postgres:postgres@postgres:5432/proof
+REDIS_URL=redis://redis:6379/0
+OBJECT_STORE_ENDPOINT=http://minio:9000
+OBJECT_STORE_KEY=minioadmin
+OBJECT_STORE_SECRET=minioadmin
+OBJECT_STORE_BUCKET=proof-artifacts
+
+2) Data Model (Postgres via SQLAlchemy + Alembic)
+
+Tables (with indexes on FKs):
+
+users(id, email, github_login, created_at, last_login_at)
+
+artifacts(
+  id, user_id, source ENUM('github','upload','kaggle','url'),
+  url, title, domain, visibility ENUM('PRIVATE','SKILL_ONLY','PUBLIC'),
+  sha_or_digest, created_at
+)
+
+skills(id, name, synonyms JSONB, ontology_tag, created_at)
+
+evidence(
+  id, artifact_id, skill_id,
+  confidence ENUM('HIGH','MEDIUM','EMERGING'),
+  signals JSONB, snippet_id NULL,
+  visibility ENUM('PRIVATE','SKILL_ONLY','PUBLIC'),
+  created_at
+)
+
+snippets(
+  id, artifact_id, path, start_line, end_line, text_hash,
+  storage_url, created_at
+)
+
+summaries(
+  id, artifact_id, model, one_liner, skills JSONB,
+  bullets JSONB, explanations JSONB, cache_key, created_at
+)
+
+live_checks(
+  id, artifact_id, app_url, status_code, ssl_ok, ttfb_ms, total_bytes,
+  is_fullstack BOOL, routes JSONB, api_endpoints JSONB, checked_at
+)
+
+provenance(
+  id, artifact_id,
+  classification ENUM('HAND_BUILT','AI_SEEDED_CUSTOMIZED','GENERATED'),
+  fingerprints JSONB, commit_profile JSONB, style_entropy FLOAT,
+  confidence FLOAT, notes TEXT, created_at
+)
+
+prd_reviews(
+  id, artifact_id, problem TEXT, user_journey TEXT, scope TEXT,
+  metrics TEXT, risks TEXT, next_steps TEXT, strengths TEXT, created_at
+)
+
+3) API Design (FastAPI)
+
+Auth:
+
+POST /auth/github/callback
+
+POST /auth/magic/start (email → code)
+
+POST /auth/magic/verify (code → JWT in httpOnly cookie)
+
+Ingestion:
+
+POST /ingest/github {repo_url} → {artifact_id}
+
+POST /upload (multipart: zip/pdf/docx/ipynb) → {artifact_id}
+
+POST /ingest/kaggle {url} → {artifact_id}
+
+POST /ingest/url {app_url, artifact_id?}
+
+Analysis & Agent:
+
+POST /analyze/{artifact_id} # enqueue analyzer job
+
+POST /probe/{artifact_id} {app_url} # enqueue deployment checks
+
+POST /provenance/{artifact_id} # enqueue provenance detection
+
+POST /ai/summarize/{artifact_id} # OpenAI summary (cached)
+
+POST /prd/review/{artifact_id} # OpenAI qualitative PRD review (no scores)
+
+Portfolio & Controls:
+
+GET /portfolio # list artifacts + their cards
+
+GET /artifact/{id} # details (tabs)
+
+GET /artifact/{id}/prd_review
+
+PATCH /evidence/{id} {visibility}
+
+POST /share {artifact_id, scope: 'skill_only'|'full'} → signed URL
+
+DELETE /artifact/{id} # purge across DB, object store, cache, vectors
+
+4) Worker Jobs (RQ)
+
+ingest_github(repo_url)
+
+Pull metadata, commit log, tree; store small blobs to MinIO; compute digest.
+
+analyze_artifact(artifact_id)
+
+LOC & languages: cloc/scc
+
+Complexity (py): radon
+
+Practices: detect tests/CI (tests/, .github/workflows/*.yml), Docker/Terraform, linters
+
+Authorship: parse git log additions/deletions; owner %
+
+Notebooks: parse .ipynb JSON; count code/markdown cells; code LOC; top imports; error traces
+
+Skill extraction: hybrid (rules + embeddings). Optional OpenAI embeddings; else sentence-transformers
+
+Store evidence rows and snippets (only non-sensitive; redact PII)
+
+probe_deployment(artifact_id, app_url)
+
+HEAD/GET → status, SSL, TTFB
+
+Playwright headless: load page, click top-nav links, capture status, discover /api/* calls
+
+Classify static vs full-stack; store live_checks
+
+detect_provenance(artifact_id)
+
+Fingerprints (Lovable/V0/Figma-to-Code/template files), single dump commit, style entropy (repeated boilerplate, generic IDs), generator configs
+
+Classify: HAND_BUILT | AI_SEEDED_CUSTOMIZED | GENERATED with confidence + rationale
+
+prd_review(artifact_id)
+
+Extract text from PRD (pdfminer/docx/md)
+
+Run moderation → if flagged, use redacted mode
+
+Call OpenAI with structured output (no scores) → store prd_reviews
+
+5) OpenAI Integration (Structured Outputs)
+
+A) AI Summary (Proof Card) – JSON schema
+
+{
+  "type":"object",
+  "required":["one_liner","skills","evidence_points","confidence_explanations"],
+  "properties":{
+    "one_liner":{"type":"string","maxLength":220},
+    "skills":{"type":"array","items":{"type":"string"}},
+    "evidence_points":{"type":"array","items":{"type":"string","maxLength":180}},
+    "confidence_explanations":{"type":"object","additionalProperties":{"type":"string","maxLength":160}}
+  }
+}
+
+
+System prompt (privacy-aware):
+“You are a concise, privacy-aware technical editor. Summarize contributions and skills without exposing secrets, client names, or personal data. Use only the provided signals and redacted snippets. Output strictly in the requested JSON schema.”
+
+B) PRD Review (Qualitative, non-scored) – JSON schema
+
+{
+  "type":"object",
+  "required":["problem","user_journey","scope","metrics","risks","next_steps","noteworthy_strengths"],
+  "properties":{
+    "problem":{"type":"string","maxLength":800},
+    "user_journey":{"type":"string","maxLength":800},
+    "scope":{"type":"string","maxLength":800},
+    "metrics":{"type":"string","maxLength":800},
+    "risks":{"type":"string","maxLength":800},
+    "next_steps":{"type":"string","maxLength":800},
+    "noteworthy_strengths":{"type":"string","maxLength":800}
+  }
+}
+
+
+System prompt:
+“You are a supportive product coach. Provide constructive feedback on PRDs. No scores, grades, or rankings. Keep suggestions practical, specific, and interview-grade. Respect privacy; recommend redactions if sensitive content appears. Output strictly as JSON.”
+
+Moderation: run input text through moderation first; if flagged → proceed with redacted mode and show a redaction preview to the user.
+
+Caching: key = (artifact_digest + model_version), invalidate on content changes.
+
+6) skills.json Seed (put in /infra/skills.json)
+[
+  {"name":"Python","synonyms":["pandas","numpy","scikit-learn","pytest","pyproject"]},
+  {"name":"SQL","synonyms":["postgres","mysql","sqlite","window functions","cte"]},
+  {"name":"React","synonyms":["next.js","vite","jsx","tsx"]},
+  {"name":"Docker","synonyms":["container","dockerfile","compose"]},
+  {"name":"CI/CD","synonyms":["github actions","workflow","pipeline","ci"]},
+  {"name":"Data Pipelines","synonyms":["airflow","dbt","etl","elt"]},
+  {"name":"Experimentation","synonyms":["a/b test","ab test","experimentation","metric lift"]},
+  {"name":"Analytics","synonyms":["pandas-profiling","exploratory analysis","cohort"]}
+]
+
+7) Frontend (React + TS + Tailwind + shadcn)
+
+Routes & Pages
+
+/onboarding
+
+CTA: Connect GitHub OR Upload Project OR Add Live URL OR Add Kaggle Link OR Upload PRD
+
+Copy (anti-gotcha): “You’re in control. Analysis is opt-in and private by default.”
+
+/dashboard
+
+List of Proof Cards; Empty state with friendly guidance
+
+/artifact/:id (Tabs: Infra | Live | Provenance | Summary | PRD | Share)
+
+Infra: chips (Active, Owner-majority, Tests ✅, CI ✅, Docker 🐳), charts: LOC by language (bar), commit cadence (sparkline), complexity gauge, notebook panel (count, code LOC, md/code ratio, top imports)
+
+Live: URL status, SSL, latency, static vs full-stack badge, route table (path, OK/Stub/Error, last checked), API list
+
+Provenance: label + rationale bullets; neutral copy (never shaming)
+
+Summary: AI one-liner + 3–5 bullets + skill tags; confidence badges per skill (High/Medium/Emerging)
+
+PRD: if present, sections from PRD Review Card; “Apply suggestions” checklist
+
+Share: visibility toggles per artifact/evidence; generate signed link (default Skill-Only)
+
+Components:
+
+Skills↔Artifacts Graph (D3): nodes = skills/artifacts; weighted edges = evidence confidence; click for panel (hide snippets in Skill-Only mode)
+
+RouteTable (Recharts/D3 for small visuals where useful)
+
+UX Copy (privacy-first)
+
+Headlines: “Proof, not just claims.” / “Show your work safely.” / “You decide what to share.”
+
+Share dialog:
+
+“Before you share: review exactly what others will see.”
+
+Buttons: [Share Skill-Only] (default) [Share Full Proof] (snippets selected)
+
+Provenance copy:
+
+“Build origin (informational): Likely AI-seeded & customized.”
+
+“Great products are hand-built, AI-assisted, or both.”
+
+8) Detectors & Heuristics
+
+Static vs Full-stack
+
+Static if only static assets served and no XHR/fetch to /api/* in headless run
+
+Full-stack if network calls detected or server frameworks present (Express, Flask, FastAPI) in repo
+
+Provenance fingerprints
+
+Look for Lovable/V0/Figma-to-Code files/configs, single mega “initial commit,” uniform code style/generic IDs, template hashes
+
+Output: HAND_BUILT | AI_SEEDED_CUSTOMIZED | GENERATED + confidence + notes
+
+Notebook metrics
+
+Count code vs markdown cells; code LOC; top imports; error traces; “health” (% cleared outputs, seeds)
+
+Practice quality
+
+Tests present ratio, CI detected, pinned deps, linters/formatters; complexity thresholds
+
+9) Privacy & Security
+
+Opt-in only; never touch private repos
+
+Default visibility: Skill-Only for code artifacts; Private for PRDs
+
+Redaction pass (regex + simple NER) for PII/org names before showing snippets publicly
+
+One-click delete fully purges DB rows, vectors, cache, object blobs
+
+10) Tests
+
+Unit: analyzers (cloc/radon parsing), provenance heuristics, route discovery, PRD review schema
+
+API contract tests with Pydantic schemas
+
+E2E (Playwright): onboarding → add repo → generate cards → share skill-only
+
+Seed script to import 2–3 known public repos and a sample live app URL
+
+11) Acceptance Criteria (must pass)
+
+Paste a public GitHub repo + (optional) live URL → Infra, Live, Provenance, Summary cards in ≤60s
+
+Deployment Agent correctly classifies static vs full-stack for Next.js/Express or Flask/FastAPI examples
+
+Provenance Detector surfaces a label + rationale for template/AI-seeded repos (non-punitive)
+
+PRD upload → PRD Review Card in ≤45s with all sections (no scores)
+
+Skill-Only share link hides code but shows skills + explanations; Full Proof shows only approved snippets
+
+Delete endpoint wipes all data across DB, vectors, cache, object storage
+
+Build everything above with clean code, comments, and sensible defaults. Prioritize fast Time-to-Value, anti-gotcha UX, and privacy-first sharing.
