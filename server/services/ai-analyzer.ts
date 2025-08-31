@@ -48,16 +48,30 @@ export class AIAnalyzer {
           messages: [
             {
               role: 'system',
-              content: `You are a technical recruiter analyzing a software project. Generate a concise analysis based ONLY on the provided evidence. Be accurate and professional.
+              content: `You are a critical technical reviewer analyzing a software project. Be HONEST about what the application actually does vs what it claims to do. 
+
+CRITICAL ANALYSIS RULES:
+- If there are no working routes beyond the homepage, say "Static landing page"
+- If there are no interactive features, don't claim it's a "web application"
+- If there are no API endpoints, don't claim it has backend functionality
+- If it's just HTML/CSS with minimal JS, don't overstate the technical complexity
+- Focus on ACTUAL working features users can interact with
+
+FUNCTIONALITY CHECKLIST:
+- Can users sign up/login? 
+- Can users navigate to different pages?
+- Are there forms that actually submit somewhere?
+- Are there interactive features beyond basic links?
+- Is there a real backend serving data?
 
 Return JSON in this exact format:
 {
-  "oneLiner": "Brief project description (max 220 chars)",
-  "skills": ["skill1", "skill2", "skill3"],
-  "bullets": ["evidence point 1", "evidence point 2", "evidence point 3"],
+  "oneLiner": "Brutally honest description of what this actually is (max 220 chars)",
+  "skills": ["only_real_skills_used", "no_theoretical_skills"],
+  "bullets": ["actual working feature 1 OR limitation 1", "real technical implementation 2", "honest assessment 3"],
   "explanations": {
-    "skill1": "Why this skill is evident (max 160 chars)",
-    "skill2": "Evidence for this skill (max 160 chars)"
+    "skill1": "Evidence this skill is actually implemented, not just mentioned (max 160 chars)",
+    "skill2": "Concrete proof this technology is actively used in functionality (max 160 chars)"
   }
 }`
             },
@@ -114,19 +128,68 @@ Return JSON in this exact format:
       context += `Live Application Analysis:\n`;
       context += `Framework: ${input.webData.framework || 'Unknown'}\n`;
       context += `Build Tool: ${input.webData.buildTool || 'Unknown'}\n`;
-      context += `Routes Found: ${input.webData.routes.join(', ')}\n`;
-      context += `API Endpoints: ${input.webData.apiEndpoints.join(', ')}\n\n`;
+      context += `Routes Found: ${input.webData.routes.length > 0 ? input.webData.routes.join(', ') : 'Only homepage found'}\n`;
+      context += `API Endpoints: ${input.webData.apiEndpoints.length > 0 ? input.webData.apiEndpoints.join(', ') : 'No API endpoints detected'}\n`;
+      
+      // Analyze HTML content for functionality
+      if (input.webData.html) {
+        const htmlAnalysis = this.analyzeHtmlFunctionality(input.webData.html);
+        context += `\nWebsite Functionality Analysis:\n${htmlAnalysis}\n`;
+        
+        // Check if this is a SPA (Single Page Application)
+        const isSPA = input.webData.html.includes('<div id="root">') || 
+                     input.webData.html.includes('<div id="app">') ||
+                     (input.webData.html.includes('<body>') && 
+                      input.webData.html.split('\n').filter(line => line.trim() && !line.includes('<script') && !line.includes('<link') && !line.includes('<meta')).length < 5);
+        
+        if (isSPA) {
+          context += `\nCRITICAL LIMITATION: This is a Single Page Application (SPA) - only seeing empty HTML shell with JavaScript bundle. Cannot analyze actual rendered content or functionality. May appear as just a landing page even if it has features.\n`;
+        }
+        
+        // Provide crucial context about detected limitations
+        if (input.webData.routes.length <= 1 && input.webData.apiEndpoints.length === 0) {
+          context += `\nFUNCTIONALITY ASSESSMENT: Only homepage route detected, no API endpoints found. This suggests either:\n1. Static landing/marketing page with no interactive features\n2. SPA where functionality isn't detectable through static analysis\n3. Early development stage with minimal features implemented\n`;
+        }
+      }
     }
 
-    context += `Code Files Analyzed:\n`;
+    context += `\nCode Files Analyzed:\n`;
     for (const file of input.codeFiles.slice(0, 5)) {
       context += `${file.path} (${file.content.length} chars)\n`;
-      // Include first few lines of code for context
-      const lines = file.content.split('\n').slice(0, 10);
-      context += lines.join('\n').slice(0, 500) + '\n\n';
+      // Include more substantial code snippets for better analysis
+      const lines = file.content.split('\n').slice(0, 15);
+      context += lines.join('\n').slice(0, 800) + '\n\n';
     }
 
     return context;
+  }
+
+  private analyzeHtmlFunctionality(html: string): string {
+    const analysis: string[] = [];
+    
+    // Check for interactive elements
+    const forms = (html.match(/<form[^>]*>/gi) || []).length;
+    const buttons = (html.match(/<button[^>]*>/gi) || []).length;
+    const inputs = (html.match(/<input[^>]*>/gi) || []).length;
+    const links = (html.match(/<a[^>]*href/gi) || []).length;
+    
+    if (forms > 0) analysis.push(`${forms} form(s) for user interaction`);
+    if (buttons > 0) analysis.push(`${buttons} interactive button(s)`);
+    if (inputs > 0) analysis.push(`${inputs} input field(s)`);
+    if (links > 0) analysis.push(`${links} navigation link(s)`);
+    
+    // Look for specific functionality indicators
+    if (html.includes('login') || html.includes('signin')) analysis.push('Authentication functionality detected');
+    if (html.includes('dashboard') || html.includes('profile')) analysis.push('User dashboard features detected');
+    if (html.includes('search') || html.includes('filter')) analysis.push('Search/filter functionality detected');
+    if (html.includes('cart') || html.includes('payment')) analysis.push('E-commerce functionality detected');
+    if (html.includes('upload') || html.includes('file')) analysis.push('File upload functionality detected');
+    
+    // Check page structure
+    const headings = (html.match(/<h[1-6][^>]*>/gi) || []).length;
+    if (headings > 0) analysis.push(`${headings} content section(s)`);
+    
+    return analysis.length > 0 ? analysis.join(', ') : 'Basic static content, minimal interactivity';
   }
 
   private fallbackAnalysis(input: AIAnalysisInput): AIAnalysisResult {
