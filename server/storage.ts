@@ -34,6 +34,7 @@ export interface IStorage {
   getArtifactWithDetails(id: string): Promise<ArtifactWithDetails | undefined>;
   getUserArtifacts(userId: string): Promise<ArtifactWithDetails[]>;
   createArtifact(artifact: InsertArtifact): Promise<Artifact>;
+  updateArtifact(id: string, updates: Partial<Artifact>): Promise<void>;
   updateArtifactVisibility(id: string, visibility: 'PRIVATE' | 'SKILL_ONLY' | 'PUBLIC'): Promise<void>;
   deleteArtifact(id: string): Promise<void>;
   clearUserArtifacts(userId: string): Promise<void>;
@@ -187,10 +188,23 @@ export class MemStorage implements IStorage {
       ...insertArtifact, 
       id, 
       createdAt: new Date(),
-      visibility: insertArtifact.visibility || 'PRIVATE'
+      visibility: insertArtifact.visibility || 'PRIVATE',
+      notebooksFound: insertArtifact.notebooksFound || 0,
+      notebookSummary: insertArtifact.notebookSummary || [],
+      notebookCodeLocTotal: insertArtifact.notebookCodeLocTotal || 0,
+      notebookMdCellsTotal: insertArtifact.notebookMdCellsTotal || 0,
+      notebookCodeCellsTotal: insertArtifact.notebookCodeCellsTotal || 0,
     };
     this.artifacts.set(id, artifact);
     return artifact;
+  }
+
+  async updateArtifact(id: string, updates: Partial<Artifact>): Promise<void> {
+    const artifact = this.artifacts.get(id);
+    if (artifact) {
+      const updatedArtifact = { ...artifact, ...updates };
+      this.artifacts.set(id, updatedArtifact);
+    }
   }
 
   async updateArtifactVisibility(id: string, visibility: 'PRIVATE' | 'SKILL_ONLY' | 'PUBLIC'): Promise<void> {

@@ -15,7 +15,8 @@ import {
   XCircle,
   Clock,
   AlertTriangle,
-  Shield
+  Shield,
+  NotebookPen
 } from "lucide-react";
 
 interface ProofCardProps {
@@ -329,6 +330,24 @@ export function ProofCard({ artifact }: ProofCardProps) {
                       <div className="w-2 h-2 bg-orange-500 rounded-full" title="Emerging skill"></div>
                     )}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Notebook Insights */}
+            {(artifact.notebooksFound && artifact.notebooksFound > 0) && (
+              <div className="bg-muted/50 p-3 rounded-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium flex items-center space-x-1">
+                    <NotebookPen className="w-3 h-3" />
+                    <span>Notebooks</span>
+                  </span>
+                  <Badge variant="outline" className="text-xs px-2 py-0">
+                    {artifact.notebooksFound} · {artifact.notebookCodeLocTotal} LOC
+                  </Badge>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Code cells only, markdown and outputs ignored
                 </div>
               </div>
             )}

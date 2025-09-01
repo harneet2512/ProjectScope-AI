@@ -16,6 +16,11 @@ interface AIAnalysisInput {
     commits: number;
     authors: number;
   };
+  notebooks?: {
+    notebooksFound: number;
+    notebookCodeLocTotal: number;
+    topNotebooks: { path: string; codeLoc: number }[];
+  };
 }
 
 export interface AIAnalysisResult {
@@ -56,6 +61,12 @@ CRITICAL ANALYSIS RULES:
 - If there are no API endpoints, don't claim it has backend functionality
 - If it's just HTML/CSS with minimal JS, don't overstate the technical complexity
 - Focus on ACTUAL working features users can interact with
+
+NOTEBOOK ANALYSIS GUIDANCE:
+- If notebook metrics are present, add one bullet citing code LOC from code cells and optionally mention the top notebook path(s)
+- Never mention markdown cells or outputs
+- Never use error tracebacks in analysis
+- Focus on the actual code implemented in notebooks
 
 FUNCTIONALITY CHECKLIST:
 - Can users sign up/login? 
@@ -121,7 +132,21 @@ Return JSON in this exact format:
       context += `Description: ${input.repoInfo.description}\n`;
       context += `Primary Language: ${input.repoInfo.language}\n`;
       context += `Stars: ${input.repoInfo.stars}\n`;
-      context += `Commits: ${input.repoInfo.commits} by ${input.repoInfo.authors} authors\n\n`;
+      context += `Commits: ${input.repoInfo.commits} by ${input.repoInfo.authors} authors\n`;
+      
+      if (input.notebooks && input.notebooks.notebooksFound > 0) {
+        context += `\nNotebook Analysis:\n`;
+        context += `Jupyter Notebooks Found: ${input.notebooks.notebooksFound}\n`;
+        context += `Total Code LOC (code cells only): ${input.notebooks.notebookCodeLocTotal}\n`;
+        if (input.notebooks.topNotebooks.length > 0) {
+          context += `Top Notebooks by Code LOC:\n`;
+          for (const nb of input.notebooks.topNotebooks) {
+            context += `  - ${nb.path}: ${nb.codeLoc} LOC\n`;
+          }
+        }
+        context += `Note: Only code cells counted, markdown and outputs ignored.\n`;
+      }
+      context += '\n';
     }
 
     if (input.webData) {

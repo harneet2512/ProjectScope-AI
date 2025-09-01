@@ -246,6 +246,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const fetcher = new GitHubFetcher(githubToken);
           const repoData = await fetcher.fetchRepository(owner, repo);
 
+          // Update artifact with notebook metrics
+          await storage.updateArtifact(artifact.id, {
+            notebooksFound: repoData.notebooks.notebooksFound,
+            notebookSummary: repoData.notebooks.notebookSummary,
+            notebookCodeLocTotal: repoData.notebooks.notebookCodeLocTotal,
+            notebookMdCellsTotal: repoData.notebooks.notebookMdCellsTotal,
+            notebookCodeCellsTotal: repoData.notebooks.notebookCodeCellsTotal,
+          });
+
           // REAL AI ANALYSIS using OpenAI
           const openaiKey = process.env.OPENAI_API_KEY;
           if (openaiKey) {
@@ -259,7 +268,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 stars: repoData.repoInfo.stars,
                 commits: repoData.commits.length,
                 authors: new Set(repoData.commits.map(c => c.author)).size,
-              }
+              },
+              notebooks: repoData.notebooks.notebooksFound > 0 ? {
+                notebooksFound: repoData.notebooks.notebooksFound,
+                notebookCodeLocTotal: repoData.notebooks.notebookCodeLocTotal,
+                topNotebooks: repoData.notebooks.notebookSummary
+                  .sort((a, b) => b.codeLoc - a.codeLoc)
+                  .slice(0, 3)
+                  .map(nb => ({ path: nb.path, codeLoc: nb.codeLoc }))
+              } : undefined
             });
             
             await storage.createSummary({

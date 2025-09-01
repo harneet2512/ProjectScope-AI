@@ -27,6 +27,17 @@ export const artifacts = pgTable("artifacts", {
   domain: text("domain"),
   visibility: visibilityEnum("visibility").notNull().default('PRIVATE'),
   shaOrDigest: text("sha_or_digest"),
+  // Notebook analysis fields
+  notebooksFound: integer("notebooks_found").default(0),
+  notebookSummary: jsonb("notebook_summary").$type<Array<{
+    path: string;
+    codeCells: number;
+    mdCells: number;
+    codeLoc: number;
+  }>>().default(sql`'[]'::jsonb`),
+  notebookCodeLocTotal: integer("notebook_code_loc_total").default(0),
+  notebookMdCellsTotal: integer("notebook_md_cells_total").default(0),
+  notebookCodeCellsTotal: integer("notebook_code_cells_total").default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

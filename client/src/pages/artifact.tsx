@@ -20,7 +20,8 @@ import {
   Code,
   Database,
   Shield,
-  TriangleAlert
+  TriangleAlert,
+  NotebookPen
 } from "lucide-react";
 
 export default function Artifact() {
@@ -195,6 +196,53 @@ export default function Artifact() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Notebook Insights Card */}
+              {(artifact.notebooksFound && artifact.notebooksFound > 0) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center space-x-2">
+                      <NotebookPen className="w-5 h-5" />
+                      <span>Notebook Insights</span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Code LOC (code cells only)</span>
+                      <span className="font-semibold" data-testid="text-notebook-code-loc">
+                        {artifact.notebookCodeLocTotal?.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Notebooks found</span>
+                      <span className="font-semibold" data-testid="text-notebooks-found">
+                        {artifact.notebooksFound}
+                      </span>
+                    </div>
+                    {artifact.notebookSummary && artifact.notebookSummary.length > 0 && (
+                      <div>
+                        <h5 className="text-sm font-medium mb-2">Top files by code LOC:</h5>
+                        <div className="space-y-1">
+                          {artifact.notebookSummary
+                            .sort((a, b) => b.codeLoc - a.codeLoc)
+                            .slice(0, 3)
+                            .map((nb, index) => (
+                              <div key={index} className="flex items-center justify-between text-xs">
+                                <span className="text-muted-foreground truncate mr-2" title={nb.path}>
+                                  {nb.path.split('/').pop()}
+                                </span>
+                                <span className="font-medium">{nb.codeLoc} LOC</span>
+                              </div>
+                            ))}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2" data-testid="text-notebook-disclaimer">
+                          💡 Markdown, outputs, and error tracebacks were ignored.
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </TabsContent>
 

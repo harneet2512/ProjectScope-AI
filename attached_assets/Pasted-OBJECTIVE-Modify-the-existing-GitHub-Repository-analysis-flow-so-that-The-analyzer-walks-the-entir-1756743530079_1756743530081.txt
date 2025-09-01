@@ -1,0 +1,192 @@
+OBJECTIVE
+Modify the existing GitHub Repository analysis flow so that:
+
+The analyzer walks the entire repo tree (via GitHub API) and auto-detects .ipynb files.
+
+For each notebook, it parses only code cells and computes code LOC (ignore markdown, outputs/results, and error tracebacks).
+
+Aggregate notebook metrics are stored with the repo analysis and surfaced in the UI & AI Summary.
+
+Remove the need for any separate “Upload Notebook” flow.
+
+0) Data model changes (Postgres, Alembic migration)
+
+A. Extend repo_analyses (preferred: keep one “source of truth” for repo):
+
+Add columns:
+
+notebooks_found INT DEFAULT 0
+
+notebook_summary JSONB DEFAULT '[]'::jsonb
+// array of per-notebook objects:
+// [{"path":"notebooks/eda.ipynb","code_cells":12,"md_cells":7,"code_loc":342}, ...]
+
+notebook_code_loc_total INT DEFAULT 0
+
+notebook_md_cells_total INT DEFAULT 0
+
+notebook_code_cells_total INT DEFAULT 0
+
+B. (If you already created notebook_analyses, keep it optional)
+
+It may remain for historical runs, but new data should be written into repo_analyses.
+
+Run Alembic migration to add these columns with sensible defaults.
+
+1) Worker: analyze_repo(artifact_id) (Python/RQ)
+
+Update the repo analyzer to:
+
+Resolve repo → owner/repo, get default branch & latest commit SHA.
+
+List the full tree (GET /repos/{owner}/{repo}/git/trees/{sha}?recursive=1) and stream file metadata.
+
+For each file:
+
+Maintain existing logic (languages, CI/tests presence, cadence, owners).
+
+If *.ipynb:
+
+Fetch raw content (GET /repos/{owner}/{repo}/contents/{path} or blob endpoint), base64-decode, json.loads.
+
+Iterate cells: only count cell["cell_type"] == "code".
+
+code_cells += 1
+
+code_loc += count of non-empty lines across all strings in cell["source"]
+
+For markdown cells, md_cells += 1 (for reporting only).
+
+Ignore in totals: outputs arrays, execution_count, and any outputs[].traceback.
+
+Append a notebook entry to a list:
+{"path": path, "code_cells": X, "md_cells": Y, "code_loc": Z}
+
+After the tree scan:
+
+Compute aggregates: notebooks_found, notebook_code_loc_total, notebook_code_cells_total, notebook_md_cells_total.
+
+Write these into repo_analyses along with your existing repo metrics.
+
+Emit/append a snapshot for history (unchanged).
+
+Error handling & guardrails
+
+If a notebook JSON is malformed → skip that file, log to job meta, continue.
+
+Cap notebook parsing to first 50 notebooks per repo (configurable).
+
+Time budget for notebooks within repo analysis: ≤ 20s total parsing (fail-open on extra files).
+
+2) API (FastAPI/TS — whichever serves repo details)
+
+No new endpoints; extend existing responses:
+
+GET /repo/{artifact_id} MUST now include:
+
+{
+  "repo_full_name": "owner/repo",
+  "languages": {...},
+  "ci_present": true,
+  "tests_present": true,
+  "commit_cadence_90d": 1.8,
+  "owners": {"alice": 62, "bob": 38},
+  "notebooks_found": 3,
+  "notebook_code_loc_total": 842,
+  "notebook_code_cells_total": 57,
+  "notebook_md_cells_total": 31,
+  "notebook_summary": [
+    {"path":"notebooks/eda.ipynb","code_cells":12,"md_cells":7,"code_loc":342},
+    {"path":"reports/modeling.ipynb","code_cells":19,"md_cells":9,"code_loc":271}
+  ]
+}
+
+
+GET /artifact/{id} (or your card endpoint) should surface notebook totals in the repo tab/card.
+
+3) AI Summary integration
+
+When building the AI Summary signals object (for POST /ai/summary/{artifact_id}), include these new fields if present:
+
+{
+  "notebooks_found": 3,
+  "notebook_code_loc_total": 842,
+  "top_notebooks": [
+    {"path":"notebooks/eda.ipynb","code_loc":342},
+    {"path":"reports/modeling.ipynb","code_loc":271}
+  ]
+}
+
+
+Guidance for the summarizer (system prompt addendum):
+
+“If notebook metrics are present, add one bullet citing code LOC from code cells and optionally mention the top notebook path(s). Never mention markdown or outputs. Never use error tracebacks.”
+
+4) UI (React)
+
+Repo tab / Proof Card
+
+Show a small “Notebook Insights” section if notebooks_found > 0:
+
+Code LOC (code cells only): notebook_code_loc_total
+
+Notebooks found: notebooks_found
+
+Top files: show up to 3 path items with code LOC.
+
+Tooltip: “Markdown, outputs, and error tracebacks were ignored.”
+
+Dashboard list (optional chip)
+
+If notebooks present → render a chip: “Notebooks: 3 · 842 LOC (code cells)”
+
+5) Agent behavior (no separate notebook mode)
+
+Planner: If a repo is provided, it implicitly includes notebook parsing as part of analyze_repo (no standalone notebook step).
+
+Report: Under "repo", include the notebook fields above.
+Keep "summary" and "provenance" unchanged.
+
+6) Tests (add/adjust)
+
+Unit: notebook parser counts only code cells; ignores markdown and outputs/tracebacks.
+
+Unit: aggregate totals computed correctly with multiple .ipynb.
+
+Contract: GET /repo/{artifact_id} includes the new fields when notebooks are present, and omits them when none exist.
+
+E2E: run a repo known to have at least one .ipynb; verify notebooks_found>0 and notebook_code_loc_total≥0.
+
+7) Smoke script tweak (optional)
+
+Update your E2E smoke test to only call the repo path (no .ipynb URL). Add an assertion:
+
+# after repo run:
+nb_found=$(echo "$resp" | jq -r ".report.repo.notebooks_found // 0")
+nb_loc_total=$(echo "$resp" | jq -r ".report.repo.notebook_code_loc_total // 0")
+[[ "$nb_found" =~ ^[0-9]+$ && "$nb_loc_total" =~ ^[0-9]+$ ]] || fail "Notebook metrics invalid"
+# it’s okay if nb_found==0 for repos without notebooks; do not fail the run
+
+8) Acceptance criteria (must pass)
+
+Analyzing any GitHub repo scans all files, and if .ipynb exist, returns:
+
+notebooks_found, notebook_code_loc_total, notebook_code_cells_total, notebook_md_cells_total, and notebook_summary[].
+
+Notebook code LOC counts only code cells, ignoring markdown, outputs, and error tracebacks.
+
+The Proof Card shows a Notebook Insights section when notebooks are present.
+
+The AI Summary includes a bullet about notebook code LOC when present.
+
+No new “Upload Notebook” step is required anywhere.
+
+9) Notes & guardrails
+
+Use GitHub API authenticated requests (token) to avoid rate limits; fetch blobs efficiently.
+
+For large repos, short-circuit after N notebooks or M MB read (config), but still produce aggregates from the parsed subset.
+
+Never store full notebook outputs; only store totals and the small per-file summary objects.
+
+Deliverables: migrations, updated worker, updated repo API response, UI changes, updated AI summary builder, unit tests, and (optional) smoke tweak. Build with clean code & comments.
