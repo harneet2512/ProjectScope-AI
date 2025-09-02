@@ -47,7 +47,7 @@ export function Footer() {
               <div className="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-lg flex items-center justify-center">
                 <Shield className="text-white w-4 h-4" />
               </div>
-              <span className="font-bold text-xl">Proof Portfolio</span>
+              <span className="font-bold text-xl">ProjectScope AI</span>
             </Link>
             <p className="text-muted-foreground text-sm" data-testid="text-footer-tagline">
               Show your work safely. Build trust through transparent skill demonstration.
@@ -88,7 +88,7 @@ export function Footer() {
 
         <div className="border-t border-border mt-8 pt-8 flex items-center justify-between">
           <p className="text-sm text-muted-foreground" data-testid="text-footer-copyright">
-            © 2024 Proof Portfolio. All rights reserved.
+            © 2024 ProjectScope AI. All rights reserved.
           </p>
           <div className="flex items-center space-x-4">
             {socialLinks.map((social) => {

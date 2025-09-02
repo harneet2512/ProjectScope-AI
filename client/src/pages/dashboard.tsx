@@ -94,7 +94,7 @@ export default function Dashboard() {
         {/* Dashboard Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold" data-testid="text-dashboard-title">Your Proof Portfolio</h1>
+            <h1 className="text-3xl font-bold" data-testid="text-dashboard-title">Your ProjectScope Portfolio</h1>
             <p className="text-muted-foreground">Showcase your technical skills with evidence-backed proof cards</p>
           </div>
           <div className="flex items-center space-x-4">

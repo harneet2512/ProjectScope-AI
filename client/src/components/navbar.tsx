@@ -28,7 +28,7 @@ export function Navbar() {
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-lg flex items-center justify-center">
               <Shield className="text-white w-4 h-4" />
             </div>
-            <span className="font-bold text-xl">Proof Portfolio</span>
+            <span className="font-bold text-xl">ProjectScope AI</span>
           </Link>
 
           {/* Desktop Navigation */}

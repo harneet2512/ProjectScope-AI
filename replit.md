@@ -2,7 +2,7 @@
 
 ## Overview
 
-Proof Portfolio is a comprehensive full-stack application designed to help students and professionals showcase their technical skills through automated analysis of their work. The system generates "proof cards" by analyzing GitHub repositories, live applications, uploaded projects, and Product Requirements Documents (PRDs). Built as a modern monorepo with TypeScript throughout, it features a React frontend with shadcn/ui components, an Express.js backend, and PostgreSQL database with Drizzle ORM for type-safe database operations.
+ProjectScope AI is a comprehensive full-stack application designed to help students and professionals showcase their technical skills through automated analysis of their work. The system generates "proof cards" by analyzing GitHub repositories, live applications, uploaded projects, Product Requirements Documents (PRDs), and Jupyter notebooks. Built as a modern monorepo with TypeScript throughout, it features a React frontend with shadcn/ui components, an Express.js backend, PostgreSQL database with Drizzle ORM for type-safe database operations, and an autonomous AI agent orchestrator that performs multi-tool analysis workflows with vibecoding detection to identify AI-generated code.
 
 ## User Preferences
 
