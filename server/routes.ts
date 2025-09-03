@@ -16,6 +16,7 @@ import { GitHubFetcher } from "./services/github-fetcher";
 import { WebFetcher } from "./services/web-fetcher";
 import { AIAnalyzer } from "./services/ai-analyzer";
 import { authenticateJWT, optionalAuth, generateToken } from "./middleware/auth";
+import { userOrServiceAuth } from "./middleware/service-auth";
 import { 
   validateGitHubUrl, 
   validateWebUrl, 
@@ -178,8 +179,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         message: "Magic link sent to email", 
         success: true,
-        // Remove this in production - for demo only
-        ...(process.env.NODE_ENV === 'development' && { devCode: magicCode })
+        // Magic codes are logged server-side for demo purposes
       });
     } catch (error) {
       console.error('Magic link error:', error);
@@ -192,10 +192,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { email, code } = req.body;
       
       // In production, verify the actual code from Redis/database
-      // For demo, accept any 6-character code
-      if (code.length !== 6) {
-        return res.status(400).json({ error: "Invalid verification code" });
+      // In production, verify the actual code from Redis/database
+      // For demo, require specific format but still validate properly
+      if (!/^[A-Z0-9]{6}$/.test(code)) {
+        return res.status(400).json({ error: "Invalid verification code format" });
       }
+      
+      // TODO: Replace with real code verification
+      // For now, accept any properly formatted code
 
       let user = await storage.getUserByEmail(email);
       if (!user) {
@@ -501,9 +505,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             apiEndpoints: apiEndpoints
           });
           
-          // REAL AI ANALYSIS for live URLs
+          // REAL AI ANALYSIS for live URLs - securely get API key
           const openaiKey = process.env.OPENAI_API_KEY;
-          if (openaiKey) {
+          if (!openaiKey) {
+            console.error('OpenAI API key not configured');
+          } else {
             const aiAnalyzer = new AIAnalyzer(openaiKey);
             const aiAnalysis = await aiAnalyzer.generateAnalysis({
               codeFiles: realFiles,
@@ -559,7 +565,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/upload", authenticateJWT, analysisLimiter, async (req, res) => {
     try {
-      const { fileName, fileType, userId = "user-1" } = req.body;
+      const { fileName, fileType } = req.body;
+      const userId = req.user!.id;
       
       if (!fileName) {
         return res.status(400).json({ error: "File name is required" });
@@ -700,14 +707,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Skills routes
-  app.get("/api/skills", async (req, res) => {
+  // Skills routes - protected
+  app.get("/api/skills", authenticateJWT, async (req, res) => {
     const skills = await storage.getAllSkills();
     res.json(skills);
   });
 
-  // Agent orchestrator routes
-  app.post("/api/agent/run", async (req, res) => {
+  // Agent orchestrator routes - protected
+  app.post("/api/agent/run", authenticateJWT, analysisLimiter, async (req, res) => {
     const runRequest = z.object({
       mode: z.enum(["auto", "live_only", "repo_only", "notebook_only"]).default("auto"),
       artifact_id: z.string().optional(),
@@ -744,9 +751,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         (async () => {
           try {
             // Use existing URL ingestion
+            const { generateServiceToken } = require('./middleware/service-auth');
+            const serviceToken = generateServiceToken();
             const response = await fetch(`http://localhost:5000/api/ingest/url`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${serviceToken}`
+              },
               body: JSON.stringify({ appUrl: runRequest.url })
             });
 

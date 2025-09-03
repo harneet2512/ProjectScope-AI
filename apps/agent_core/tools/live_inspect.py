@@ -17,10 +17,13 @@ class LiveInspectTool:
         """Run live inspection on a URL."""
         try:
             async with httpx.AsyncClient(timeout=90.0) as client:
-                # Call existing TS endpoint for URL ingestion
+                # Call existing TS endpoint for URL ingestion with service auth
+                # TODO: Get service token from environment or config
+                service_token = "service-token-placeholder"  # Replace with actual token generation
                 ingest_response = await client.post(
                     f"{self.ts_api_base}/api/ingest/url",
-                    json={"appUrl": url}
+                    json={"appUrl": url},
+                    headers={"Authorization": f"Bearer {service_token}"}
                 )
                 
                 if ingest_response.status_code != 200:
@@ -37,7 +40,8 @@ class LiveInspectTool:
                     await asyncio.sleep(3)
                     
                     artifact_response = await client.get(
-                        f"{self.ts_api_base}/api/artifact/{new_artifact_id}"
+                        f"{self.ts_api_base}/api/artifact/{new_artifact_id}",
+                        headers={"Authorization": f"Bearer {service_token}"}
                     )
                     
                     if artifact_response.status_code == 200:

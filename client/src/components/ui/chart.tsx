@@ -76,19 +76,31 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
     return null
   }
 
+  // Sanitize CSS values to prevent XSS
+  const sanitizeColor = (color: string): string => {
+    // Allow only valid CSS color formats
+    const colorRegex = /^(#[0-9a-fA-F]{3,6}|rgb\([0-9,\s]+\)|rgba\([0-9,.\s]+\)|hsl\([0-9,%\s]+\)|hsla\([0-9,%.s]+\)|[a-zA-Z]+)$/;
+    return colorRegex.test(color) ? color : '#000000';
+  };
+  
+  const sanitizeKey = (key: string): string => {
+    // Allow only alphanumeric and hyphens
+    return key.replace(/[^a-zA-Z0-9-]/g, '');
+  };
+
   return (
     <style
       dangerouslySetInnerHTML={{
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${sanitizeKey(id)}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color =
       itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
       itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    return color ? `  --color-${sanitizeKey(key)}: ${sanitizeColor(color)};` : null
   })
   .join("\n")}
 }

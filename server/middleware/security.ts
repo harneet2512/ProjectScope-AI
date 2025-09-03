@@ -21,7 +21,7 @@ export const corsOptions = {
       'https://your-staging-domain.com'
     ];
     
-    if (allowedOrigins.includes(origin)) {
+    if (origin && allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -180,10 +180,14 @@ export function setupSecurity(app: Express) {
       return next(); // Handle in upload-specific middleware
     } else if (req.path.includes('/analyze')) {
       // Larger limit for analysis endpoints that might receive code
-      req.body = JSON.stringify(req.body).length > 2 * 1024 * 1024 ? null : req.body;
+      if (req.body && typeof req.body === 'object') {
+        req.body = JSON.stringify(req.body).length > 2 * 1024 * 1024 ? null : req.body;
+      }
     } else {
-      // Standard limit for other endpoints
-      req.body = JSON.stringify(req.body).length > 100 * 1024 ? null : req.body;
+      // Standard limit for other endpoints  
+      if (req.body && typeof req.body === 'object') {
+        req.body = JSON.stringify(req.body).length > 100 * 1024 ? null : req.body;
+      }
     }
     next();
   });
