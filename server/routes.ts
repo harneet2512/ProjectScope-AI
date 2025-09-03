@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { 
@@ -15,6 +15,17 @@ import { analyzeCodeForVibecoding } from "./services/vibecoding-detector";
 import { GitHubFetcher } from "./services/github-fetcher";
 import { WebFetcher } from "./services/web-fetcher";
 import { AIAnalyzer } from "./services/ai-analyzer";
+import { authenticateJWT, optionalAuth, generateToken } from "./middleware/auth";
+import { 
+  validateGitHubUrl, 
+  validateWebUrl, 
+  validateArtifactId, 
+  validateVisibility, 
+  validateEmail, 
+  validateMagicCode,
+  authLimiter,
+  analysisLimiter
+} from "./middleware/security";
 
 // Helper functions for real analysis
 function detectSkillsFromFiles(files: any[], dependencies: Record<string, any>): string[] {
@@ -146,73 +157,131 @@ function calculateWebStyleEntropy(files: any[]): number {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
-  // Auth routes
-  app.post("/api/auth/magic/start", async (req, res) => {
-    const { email } = req.body;
-    
-    if (!email) {
-      return res.status(400).json({ error: "Email is required" });
-    }
-
-    // In a real implementation, this would send an email with a magic link
-    // For now, we'll just return a mock response
-    res.json({ message: "Magic link sent to email", success: true });
-  });
-
-  app.post("/api/auth/magic/verify", async (req, res) => {
-    const { email, code } = req.body;
-    
-    if (!email || !code) {
-      return res.status(400).json({ error: "Email and code are required" });
-    }
-
-    // Mock verification - in production this would verify the actual code
-    let user = await storage.getUserByEmail(email);
-    
-    if (!user) {
-      user = await storage.createUser({ email, githubLogin: null });
-    }
-
-    await storage.updateUserLastLogin(user.id);
-    
-    // In production, set httpOnly cookie with JWT
-    res.json({ user, token: "mock-jwt-token" });
-  });
-
-  // User routes
-  app.get("/api/user/me", async (req, res) => {
-    // Mock current user - in production this would verify JWT
-    const users = await storage.getAllSkills(); // Using this to check if storage works
-    const mockUser = {
-      id: "user-1",
-      email: "demo@example.com",
-      githubLogin: "demo-user",
-      createdAt: new Date(),
-      lastLoginAt: new Date()
-    };
-    res.json(mockUser);
-  });
-
-  // Clear portfolio route for testing
-  app.delete("/api/portfolio/clear", async (req, res) => {
+  // Auth routes - with rate limiting and validation
+  app.post("/api/auth/magic/start", authLimiter, validateEmail, async (req, res) => {
     try {
-      const userId = "user-1";
+      const { email } = req.body;
+      
+      // Check if user exists, create if not
+      let user = await storage.getUserByEmail(email);
+      if (!user) {
+        user = await storage.createUser({ email, githubLogin: null });
+      }
+
+      // Generate and store magic code (in production, send via email)
+      const magicCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      
+      // Store magic code temporarily (in production, use Redis with expiration)
+      // For demo purposes, log to console
+      console.log(`Magic code for ${email}: ${magicCode}`);
+      
+      res.json({ 
+        message: "Magic link sent to email", 
+        success: true,
+        // Remove this in production - for demo only
+        ...(process.env.NODE_ENV === 'development' && { devCode: magicCode })
+      });
+    } catch (error) {
+      console.error('Magic link error:', error);
+      res.status(500).json({ error: "Failed to send magic link" });
+    }
+  });
+
+  app.post("/api/auth/magic/verify", authLimiter, validateEmail, validateMagicCode, async (req, res) => {
+    try {
+      const { email, code } = req.body;
+      
+      // In production, verify the actual code from Redis/database
+      // For demo, accept any 6-character code
+      if (code.length !== 6) {
+        return res.status(400).json({ error: "Invalid verification code" });
+      }
+
+      let user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Update last login
+      await storage.updateUserLastLogin(user.id);
+      
+      // Generate JWT token
+      const token = generateToken({ id: user.id, email: user.email });
+      
+      // Set secure httpOnly cookie in production
+      if (process.env.NODE_ENV === 'production') {
+        res.cookie('auth-token', token, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'strict',
+          maxAge: 24 * 60 * 60 * 1000 // 24 hours
+        });
+      }
+      
+      res.json({ 
+        user: {
+          id: user.id,
+          email: user.email,
+          githubLogin: user.githubLogin,
+          createdAt: user.createdAt,
+          lastLoginAt: user.lastLoginAt
+        }, 
+        token 
+      });
+    } catch (error) {
+      console.error('Magic verify error:', error);
+      res.status(500).json({ error: "Verification failed" });
+    }
+  });
+
+  // Logout endpoint
+  app.post("/api/auth/logout", authenticateJWT, async (req, res) => {
+    // Clear cookie in production
+    if (process.env.NODE_ENV === 'production') {
+      res.clearCookie('auth-token');
+    }
+    res.json({ message: "Logged out successfully" });
+  });
+
+  // User routes - protected
+  app.get("/api/user/me", authenticateJWT, async (req, res) => {
+    try {
+      const user = await storage.getUserByEmail(req.user!.email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      res.json({
+        id: user.id,
+        email: user.email,
+        githubLogin: user.githubLogin,
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt
+      });
+    } catch (error) {
+      console.error('Get user error:', error);
+      res.status(500).json({ error: "Failed to get user" });
+    }
+  });
+
+  // Clear portfolio route for testing - protected
+  app.delete("/api/portfolio/clear", authenticateJWT, async (req, res) => {
+    try {
+      const userId = req.user!.id;
       await storage.clearUserArtifacts(userId);
       res.json({ message: "Portfolio cleared successfully" });
     } catch (error) {
+      console.error('Clear portfolio error:', error);
       res.status(500).json({ error: "Failed to clear portfolio" });
     }
   });
 
-  // Ingestion routes
-  app.post("/api/ingest/github", async (req, res) => {
+  // Ingestion routes - protected with validation and rate limiting
+  app.post("/api/ingest/github", authenticateJWT, analysisLimiter, validateGitHubUrl, async (req, res) => {
     try {
-      const { repoUrl, userId = "user-1" } = req.body;
+      const { repoUrl } = req.body;
+      const userId = req.user!.id;
       
-      if (!repoUrl) {
-        return res.status(400).json({ error: "Repository URL is required" });
-      }
-
       // Extract repo info from URL
       const repoMatch = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
       if (!repoMatch) {
@@ -356,9 +425,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/ingest/url", async (req, res) => {
+  app.post("/api/ingest/url", authenticateJWT, analysisLimiter, validateWebUrl, async (req, res) => {
     try {
-      const { appUrl, userId = "user-1" } = req.body;
+      const { appUrl } = req.body;
+      const userId = req.user!.id;
       
       if (!appUrl) {
         return res.status(400).json({ error: "App URL is required" });
@@ -487,7 +557,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/upload", async (req, res) => {
+  app.post("/api/upload", authenticateJWT, analysisLimiter, async (req, res) => {
     try {
       const { fileName, fileType, userId = "user-1" } = req.body;
       
@@ -512,7 +582,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Analysis routes
-  app.post("/api/analyze/:artifactId", async (req, res) => {
+  app.post("/api/analyze/:artifactId", authenticateJWT, validateArtifactId, async (req, res) => {
     const { artifactId } = req.params;
     
     const artifact = await storage.getArtifact(artifactId);
@@ -524,7 +594,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ message: "Analysis queued", jobId: `job-${Date.now()}` });
   });
 
-  app.post("/api/ai/summarize/:artifactId", async (req, res) => {
+  app.post("/api/ai/summarize/:artifactId", authenticateJWT, validateArtifactId, async (req, res) => {
     const { artifactId } = req.params;
     
     const artifact = await storage.getArtifact(artifactId);
@@ -556,39 +626,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Portfolio routes
-  app.get("/api/portfolio", async (req, res) => {
-    const userId = "user-1"; // In production, extract from JWT
+  app.get("/api/portfolio", authenticateJWT, async (req, res) => {
+    const userId = req.user!.id;
     const artifacts = await storage.getUserArtifacts(userId);
     res.json(artifacts);
   });
 
-  app.get("/api/artifact/:id", async (req, res) => {
-    const { id } = req.params;
-    const artifact = await storage.getArtifactWithDetails(id);
-    
-    if (!artifact) {
-      return res.status(404).json({ error: "Artifact not found" });
-    }
+  app.get("/api/artifact/:id", optionalAuth, validateArtifactId, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const artifact = await storage.getArtifactWithDetails(id);
+      
+      if (!artifact) {
+        return res.status(404).json({ error: "Artifact not found" });
+      }
 
-    res.json(artifact);
+      // Check if user has access to this artifact
+      if (artifact.visibility === 'PRIVATE' && (!req.user || artifact.userId !== req.user.id)) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      res.json(artifact);
+    } catch (error) {
+      console.error('Get artifact error:', error);
+      res.status(500).json({ error: "Failed to get artifact" });
+    }
   });
 
-  app.patch("/api/artifact/:id/visibility", async (req, res) => {
-    const { id } = req.params;
-    const { visibility } = req.body;
+  app.patch("/api/artifact/:id/visibility", authenticateJWT, validateArtifactId, validateVisibility, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { visibility } = req.body;
+      const userId = req.user!.id;
 
-    if (!['PRIVATE', 'SKILL_ONLY', 'PUBLIC'].includes(visibility)) {
-      return res.status(400).json({ error: "Invalid visibility value" });
+      // Check if user owns this artifact
+      const artifact = await storage.getArtifact(id);
+      if (!artifact) {
+        return res.status(404).json({ error: "Artifact not found" });
+      }
+
+      if (artifact.userId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.updateArtifactVisibility(id, visibility);
+      res.json({ message: "Visibility updated" });
+    } catch (error) {
+      console.error('Update visibility error:', error);
+      res.status(500).json({ error: "Failed to update visibility" });
     }
-
-    await storage.updateArtifactVisibility(id, visibility);
-    res.json({ message: "Visibility updated" });
   });
 
-  app.delete("/api/artifact/:id", async (req, res) => {
-    const { id } = req.params;
-    await storage.deleteArtifact(id);
-    res.json({ message: "Artifact deleted successfully" });
+  app.delete("/api/artifact/:id", authenticateJWT, validateArtifactId, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user!.id;
+
+      // Check if user owns this artifact
+      const artifact = await storage.getArtifact(id);
+      if (!artifact) {
+        return res.status(404).json({ error: "Artifact not found" });
+      }
+
+      if (artifact.userId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.deleteArtifact(id);
+      res.json({ message: "Artifact deleted successfully" });
+    } catch (error) {
+      console.error('Delete artifact error:', error);
+      res.status(500).json({ error: "Failed to delete artifact" });
+    }
   });
 
   // Skills routes

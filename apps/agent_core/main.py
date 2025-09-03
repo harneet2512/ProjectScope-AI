@@ -20,12 +20,19 @@ from .policy import AgentPolicy
 app = FastAPI(title="Agent Orchestrator", version="1.0.0")
 
 # CORS middleware for integration with TS frontend
+def get_allowed_origins():
+    if os.getenv("NODE_ENV") == "development":
+        return ["http://localhost:5000", "http://127.0.0.1:5000"]
+    else:
+        # In production, only allow your actual domain
+        return ["https://your-production-domain.com"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, restrict to frontend domain
+    allow_origins=get_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],  # Only allow needed methods
+    allow_headers=["Content-Type", "Authorization"],  # Only allow needed headers
 )
 
 # Initialize Redis connection for RQ
