@@ -68,8 +68,74 @@ const confidenceStrokes = {
   EMERGING: 1
 };
 
-export function SkillVisualization() {
+interface SkillVisualizationProps {
+  artifacts?: any[];
+}
+
+export function SkillVisualization({ artifacts = [] }: SkillVisualizationProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+
+  // Build real data from artifacts instead of using mock data
+  const buildSkillData = () => {
+    const skillNodes: SkillNode[] = [];
+    const artifactNodes: SkillNode[] = [];
+    const links: SkillLink[] = [];
+    const skillSet = new Set<string>();
+
+    // Extract skills and artifacts from real data
+    artifacts.forEach(artifact => {
+      // Add artifact node
+      artifactNodes.push({
+        id: artifact.id,
+        name: artifact.title,
+        type: 'artifact',
+        category: 'project'
+      });
+
+      // Add skills from this artifact
+      if (artifact.summary?.skills) {
+        artifact.summary.skills.forEach((skill: string) => {
+          if (!skillSet.has(skill)) {
+            skillSet.add(skill);
+            // Categorize skills
+            const category = categorizeSkill(skill);
+            skillNodes.push({
+              id: skill.toLowerCase().replace(/\s+/g, '-'),
+              name: skill,
+              type: 'skill',
+              category
+            });
+          }
+
+          // Create link between artifact and skill
+          links.push({
+            source: artifact.id,
+            target: skill.toLowerCase().replace(/\s+/g, '-'),
+            confidence: 'HIGH' // Could derive from confidence data
+          });
+        });
+      }
+    });
+
+    return {
+      nodes: [...skillNodes, ...artifactNodes],
+      links
+    };
+  };
+
+  const categorizeSkill = (skill: string): string => {
+    const skill_lower = skill.toLowerCase();
+    if (skill_lower.includes('react') || skill_lower.includes('javascript') || skill_lower.includes('typescript') || skill_lower.includes('vue') || skill_lower.includes('angular')) {
+      return 'frontend';
+    } else if (skill_lower.includes('python') || skill_lower.includes('java') || skill_lower.includes('node') || skill_lower.includes('api') || skill_lower.includes('fastapi')) {
+      return 'backend';  
+    } else if (skill_lower.includes('docker') || skill_lower.includes('kubernetes') || skill_lower.includes('ci/cd') || skill_lower.includes('devops')) {
+      return 'devops';
+    } else if (skill_lower.includes('sql') || skill_lower.includes('postgres') || skill_lower.includes('mysql') || skill_lower.includes('database') || skill_lower.includes('analytics')) {
+      return 'data';
+    }
+    return 'backend';
+  };
 
   useEffect(() => {
     if (!svgRef.current) return;

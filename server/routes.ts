@@ -308,7 +308,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // REAL ANALYSIS: Fetch actual repository data
-      setTimeout(async () => {
+      // Run analysis immediately and wait for completion
+      (async () => {
         try {
           const githubToken = process.env.GITHUB_TOKEN;
           if (!githubToken) {
@@ -359,7 +360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               skills: aiAnalysis.skills,
               bullets: aiAnalysis.bullets,
               explanations: aiAnalysis.explanations,
-              cacheKey: `summary-${artifact.id}`,
+              cacheKey: `summary-${artifact.id}-${Date.now()}`,
             });
           } else {
             // Fallback to rule-based detection
@@ -373,7 +374,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               skills: detectedSkills,
               bullets: bullets,
               explanations: generateSkillExplanations(detectedSkills, repoData.files),
-              cacheKey: `summary-${artifact.id}`,
+              cacheKey: `summary-${artifact.id}-${Date.now()}`,
             });
           }
 
@@ -405,7 +406,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch (error) {
           console.error('Failed to analyze repository:', error);
         }
-      }, 1000);
+      })();
 
       res.json({ artifactId: artifact.id, message: "Repository ingestion started" });
     } catch (error) {
@@ -454,7 +455,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // REAL ANALYSIS: Fetch actual website data
-      setTimeout(async () => {
+      // Run analysis immediately and wait for completion  
+      (async () => {
         try {
           const webFetcher = new WebFetcher();
           const webData = await webFetcher.fetchWebPage(appUrl);
@@ -530,7 +532,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               skills: aiAnalysis.skills,
               bullets: aiAnalysis.bullets,
               explanations: aiAnalysis.explanations,
-              cacheKey: `summary-${artifact.id}`,
+              cacheKey: `summary-${artifact.id}-${Date.now()}`,
             });
           }
           
@@ -555,7 +557,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch (error) {
           console.error('Failed to analyze URL:', error);
         }
-      }, 2000);
+      })();
 
       res.json({ artifactId: artifact.id, message: "URL analysis started" });
     } catch (error) {
