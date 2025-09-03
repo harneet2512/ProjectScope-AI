@@ -1,0 +1,862 @@
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proof Portfolio - Show Your Work Safely</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+    tailwind.config = {
+        darkMode: 'class',
+        theme: {
+            extend: {
+                borderRadius: {
+                    lg: "var(--radius)",
+                    md: "calc(var(--radius) - 2px)", 
+                    sm: "calc(var(--radius) - 4px)",
+                },
+                colors: {
+                    background: "var(--background)",
+                    foreground: "var(--foreground)",
+                    card: {
+                        DEFAULT: "var(--card)",
+                        foreground: "var(--card-foreground)",
+                    },
+                    popover: {
+                        DEFAULT: "var(--popover)",
+                        foreground: "var(--popover-foreground)",
+                    },
+                    primary: {
+                        DEFAULT: "var(--primary)",
+                        foreground: "var(--primary-foreground)",
+                    },
+                    secondary: {
+                        DEFAULT: "var(--secondary)",
+                        foreground: "var(--secondary-foreground)",
+                    },
+                    muted: {
+                        DEFAULT: "var(--muted)",
+                        foreground: "var(--muted-foreground)",
+                    },
+                    accent: {
+                        DEFAULT: "var(--accent)",
+                        foreground: "var(--accent-foreground)",
+                    },
+                    destructive: {
+                        DEFAULT: "var(--destructive)",
+                        foreground: "var(--destructive-foreground)",
+                    },
+                    border: "var(--border)",
+                    input: "var(--input)",
+                    ring: "var(--ring)",
+                }
+            }
+        }
+    };
+    </script>
+    <style>
+        :root {
+            --background: hsl(224 71% 4%);
+            --foreground: hsl(213 31% 91%);
+            --card: hsl(224 71% 4%);
+            --card-foreground: hsl(213 31% 91%);
+            --popover: hsl(224 71% 4%);
+            --popover-foreground: hsl(213 31% 91%);
+            --primary: hsl(262 83% 58%);
+            --primary-foreground: hsl(210 40% 98%);
+            --secondary: hsl(215 27% 17%);
+            --secondary-foreground: hsl(210 40% 98%);
+            --muted: hsl(215 27% 17%);
+            --muted-foreground: hsl(217 10% 64%);
+            --accent: hsl(187 85% 53%);
+            --accent-foreground: hsl(222 84% 5%);
+            --destructive: hsl(0 63% 31%);
+            --destructive-foreground: hsl(210 40% 98%);
+            --border: hsl(215 27% 17%);
+            --input: hsl(215 27% 17%);
+            --ring: hsl(262 83% 58%);
+            --radius: 0.75rem;
+        }
+
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        .animate-float-delayed {
+            animation: float 6s ease-in-out infinite;
+            animation-delay: 2s;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .gradient-border {
+            background: linear-gradient(hsl(224 71% 4%), hsl(224 71% 4%)) padding-box,
+                        linear-gradient(135deg, hsl(262 83% 58%), hsl(187 85% 53%)) border-box;
+            border: 2px solid transparent;
+        }
+
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-background text-foreground min-h-screen">
+    <!-- Navigation -->
+    <nav class="border-b border-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-lg flex items-center justify-center">
+                        <i class="fas fa-shield-alt text-white text-sm"></i>
+                    </div>
+                    <span class="font-bold text-xl">Proof Portfolio</span>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <a href="#features" class="text-muted-foreground hover:text-foreground transition-colors">Features</a>
+                    <a href="#privacy" class="text-muted-foreground hover:text-foreground transition-colors">Privacy</a>
+                    <a href="#docs" class="text-muted-foreground hover:text-foreground transition-colors">Docs</a>
+                    <button class="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg transition-colors">
+                        Get Started
+                    </button>
+                </div>
+                <button class="md:hidden">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- @COMPONENT: HeroSection -->
+    <section class="relative min-h-screen flex items-center justify-center overflow-hidden">
+        <!-- Background gradient -->
+        <div class="absolute inset-0 bg-gradient-to-br from-primary/20 via-background to-accent/20"></div>
+        
+        <!-- Floating elements -->
+        <div class="absolute top-20 left-10 w-32 h-32 bg-primary/10 rounded-full blur-xl animate-float"></div>
+        <div class="absolute bottom-20 right-10 w-48 h-48 bg-accent/10 rounded-full blur-xl animate-float-delayed"></div>
+        
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="mb-8">
+                <h1 class="text-5xl md:text-7xl font-bold mb-6 bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
+                    Proof, not just claims
+                </h1>
+                <p class="text-xl md:text-2xl text-muted-foreground mb-8 max-w-3xl mx-auto leading-relaxed">
+                    Turn your GitHub repos, live projects, and PRDs into compelling proof cards. 
+                    <span class="text-accent font-medium">You decide what to share.</span>
+                </p>
+            </div>
+
+            <!-- CTA Buttons -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center mb-12">
+                <button class="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-4 rounded-lg font-semibold text-lg transition-all transform hover:scale-105 shadow-lg">
+                    <i class="fab fa-github mr-2"></i>
+                    Connect GitHub
+                </button>
+                <button class="border border-border hover:bg-muted text-foreground px-8 py-4 rounded-lg font-semibold text-lg transition-all transform hover:scale-105">
+                    <i class="fas fa-upload mr-2"></i>
+                    Upload Project
+                </button>
+            </div>
+
+            <!-- Privacy Badge -->
+            <div class="inline-flex items-center space-x-2 bg-accent/10 border border-accent/20 rounded-full px-4 py-2 text-accent">
+                <i class="fas fa-lock text-sm"></i>
+                <span class="text-sm font-medium">Private by default • You control sharing</span>
+            </div>
+        </div>
+    </section>
+    <!-- @END_COMPONENT: HeroSection -->
+
+    <!-- @COMPONENT: InputCards -->
+    <section id="features" class="py-24 bg-gradient-to-b from-background to-muted/20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold mb-4">Choose your starting point</h2>
+                <p class="text-xl text-muted-foreground max-w-2xl mx-auto">
+                    Multiple ways to showcase your work. Analysis is opt-in and private by default.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- GitHub Profile Card -->
+                <!-- @MAP: inputOptions.map(option => ( -->
+                <div class="group gradient-border rounded-xl p-6 hover:scale-105 transition-all duration-300 cursor-pointer glass-effect">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-gradient-to-br from-primary to-primary/70 rounded-xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fab fa-github text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-2">GitHub Profile</h3>
+                        <p class="text-muted-foreground text-sm mb-4">
+                            Connect your GitHub to analyze repositories and contribution patterns
+                        </p>
+                        <div class="space-y-2 text-xs text-muted-foreground">
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Repository metrics</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Commit analysis</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Language detection</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Repository Link Card -->
+                <div class="group gradient-border rounded-xl p-6 hover:scale-105 transition-all duration-300 cursor-pointer glass-effect">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-gradient-to-br from-accent to-accent/70 rounded-xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fas fa-code-branch text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-2">Repository Link</h3>
+                        <p class="text-muted-foreground text-sm mb-4">
+                            Add a specific repository URL for detailed code analysis
+                        </p>
+                        <div class="space-y-2 text-xs text-muted-foreground">
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Code complexity</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Best practices</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Skill extraction</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live URL Card -->
+                <div class="group gradient-border rounded-xl p-6 hover:scale-105 transition-all duration-300 cursor-pointer glass-effect">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fas fa-globe text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-2">Live URL</h3>
+                        <p class="text-muted-foreground text-sm mb-4">
+                            Test deployed applications with automated checks
+                        </p>
+                        <div class="space-y-2 text-xs text-muted-foreground">
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Performance metrics</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>SSL verification</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Route discovery</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PRD Upload Card -->
+                <div class="group gradient-border rounded-xl p-6 hover:scale-105 transition-all duration-300 cursor-pointer glass-effect">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fas fa-file-alt text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-2">PRD Upload</h3>
+                        <p class="text-muted-foreground text-sm mb-4">
+                            Get constructive feedback on Product Requirements Documents
+                        </p>
+                        <div class="space-y-2 text-xs text-muted-foreground">
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Structure review</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Content analysis</span>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-check text-accent mr-2"></i>
+                                <span>Improvement suggestions</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- @END_MAP )) -->
+            </div>
+        </div>
+    </section>
+    <!-- @END_COMPONENT: InputCards -->
+
+    <!-- @COMPONENT: DashboardPreview -->
+    <section class="py-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold mb-4">Your proof cards, organized</h2>
+                <p class="text-xl text-muted-foreground max-w-2xl mx-auto">
+                    Get 5 types of evidence cards that showcase your technical skills and experience
+                </p>
+            </div>
+
+            <!-- Dashboard Layout -->
+            <div class="bg-card border border-border rounded-xl p-6">
+                <!-- Dashboard Header -->
+                <div class="flex items-center justify-between mb-8">
+                    <div>
+                        <h3 class="text-2xl font-semibold" data-bind="user.name">Alex Chen</h3>
+                        <p class="text-muted-foreground">Software Engineering Student</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button class="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg transition-colors">
+                            <i class="fas fa-plus mr-2"></i>
+                            Add Project
+                        </button>
+                        <button class="border border-border hover:bg-muted text-foreground px-4 py-2 rounded-lg transition-colors">
+                            <i class="fas fa-share-alt mr-2"></i>
+                            Share Portfolio
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Proof Cards Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" data-mock="true">
+                    <!-- @MAP: proofCards.map(card => ( -->
+                    
+                    <!-- Infra Card -->
+                    <div class="border border-border rounded-lg p-6 hover:border-primary/50 transition-colors">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-server text-primary"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">E-commerce API</h4>
+                                    <p class="text-xs text-muted-foreground">2 days ago</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-green-500/10 text-green-500 text-xs font-medium rounded-full">Active</span>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 bg-blue-500/10 text-blue-500 text-xs rounded">Python</span>
+                                <span class="px-2 py-1 bg-orange-500/10 text-orange-500 text-xs rounded">FastAPI</span>
+                                <span class="px-2 py-1 bg-green-500/10 text-green-500 text-xs rounded">PostgreSQL</span>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-4 text-sm">
+                                <div>
+                                    <span class="text-muted-foreground">Lines of Code</span>
+                                    <p class="font-semibold">2,847</p>
+                                </div>
+                                <div>
+                                    <span class="text-muted-foreground">Complexity</span>
+                                    <p class="font-semibold text-green-500">Low</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center space-x-4 text-xs">
+                                <span class="flex items-center text-green-500">
+                                    <i class="fas fa-check mr-1"></i> Tests
+                                </span>
+                                <span class="flex items-center text-green-500">
+                                    <i class="fas fa-check mr-1"></i> CI/CD
+                                </span>
+                                <span class="flex items-center text-blue-500">
+                                    <i class="fab fa-docker mr-1"></i> Docker
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Card -->
+                    <div class="border border-border rounded-lg p-6 hover:border-primary/50 transition-colors">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-green-500/10 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-globe text-green-500"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Portfolio Site</h4>
+                                    <p class="text-xs text-muted-foreground">1 hour ago</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-green-500/10 text-green-500 text-xs font-medium rounded-full">Live</span>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-muted-foreground">Status</span>
+                                <span class="text-green-500 font-medium">200 OK</span>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-4 text-sm">
+                                <div>
+                                    <span class="text-muted-foreground">Load Time</span>
+                                    <p class="font-semibold">1.2s</p>
+                                </div>
+                                <div>
+                                    <span class="text-muted-foreground">SSL</span>
+                                    <p class="font-semibold text-green-500">Valid</p>
+                                </div>
+                            </div>
+                            
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span>/</span>
+                                    <span class="text-green-500">✓</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span>/projects</span>
+                                    <span class="text-green-500">✓</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span>/contact</span>
+                                    <span class="text-green-500">✓</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Summary Card -->
+                    <div class="border border-border rounded-lg p-6 hover:border-primary/50 transition-colors">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-brain text-accent"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Task Manager App</h4>
+                                    <p class="text-xs text-muted-foreground">3 days ago</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-accent/10 text-accent text-xs font-medium rounded-full">AI Analyzed</span>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <p class="text-sm text-muted-foreground">
+                                "Full-stack task management application with real-time updates, user authentication, and responsive design."
+                            </p>
+                            
+                            <div class="space-y-2">
+                                <div class="flex items-center space-x-2">
+                                    <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                                    <span class="text-xs">React with TypeScript implementation</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                                    <span class="text-xs">RESTful API design patterns</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="w-2 h-2 bg-yellow-500 rounded-full"></span>
+                                    <span class="text-xs">Database optimization techniques</span>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center space-x-2 mt-4">
+                                <span class="px-2 py-1 bg-green-500/10 text-green-500 text-xs rounded">High Confidence</span>
+                                <span class="px-2 py-1 bg-yellow-500/10 text-yellow-500 text-xs rounded">Medium</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Provenance Card -->
+                    <div class="border border-border rounded-lg p-6 hover:border-primary/50 transition-colors">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-orange-500/10 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-fingerprint text-orange-500"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Weather Dashboard</h4>
+                                    <p class="text-xs text-muted-foreground">1 week ago</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-blue-500/10 text-blue-500 text-xs font-medium rounded-full">Hand-built</span>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <p class="text-sm text-muted-foreground">
+                                Build origin analysis shows original development patterns
+                            </p>
+                            
+                            <div class="space-y-2 text-xs">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Progressive commit history</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Consistent coding style</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Custom component architecture</span>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4">
+                                <p class="text-xs text-muted-foreground">
+                                    <i class="fas fa-info-circle mr-1"></i>
+                                    Great products are hand-built, AI-assisted, or both.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PRD Review Card -->
+                    <div class="border border-border rounded-lg p-6 hover:border-primary/50 transition-colors">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-purple-500/10 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-file-alt text-purple-500"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Mobile App PRD</h4>
+                                    <p class="text-xs text-muted-foreground">5 days ago</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-purple-500/10 text-purple-500 text-xs font-medium rounded-full">Reviewed</span>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div class="flex items-center space-x-1">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Problem defined</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>User journey</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <i class="fas fa-exclamation-triangle text-yellow-500"></i>
+                                    <span>Success metrics</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Risk analysis</span>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-muted/50 p-3 rounded-lg">
+                                <p class="text-xs text-muted-foreground">
+                                    "Strong problem definition and user research. Consider adding specific KPIs for measuring feature success."
+                                </p>
+                            </div>
+                            
+                            <button class="w-full text-xs text-accent hover:text-accent/80 transition-colors">
+                                View Full Review →
+                            </button>
+                        </div>
+                    </div>
+                    <!-- @END_MAP )) -->
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- @END_COMPONENT: DashboardPreview -->
+
+    <!-- @COMPONENT: PrivacySection -->
+    <section id="privacy" class="py-24 bg-gradient-to-b from-muted/20 to-background">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold mb-4">Privacy-first by design</h2>
+                <p class="text-xl text-muted-foreground max-w-2xl mx-auto">
+                    You control what gets analyzed and what gets shared. No surprises, no gotchas.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-accent/10 rounded-xl flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-eye-slash text-accent text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Private by Default</h3>
+                    <p class="text-muted-foreground">
+                        All analysis starts private. Share skills without exposing code unless you choose to.
+                    </p>
+                </div>
+
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-green-500/10 rounded-xl flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-user-shield text-green-500 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">You Control Sharing</h3>
+                    <p class="text-muted-foreground">
+                        Choose "Skill-Only" to show capabilities, or "Full Proof" to include selected code snippets.
+                    </p>
+                </div>
+
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-red-500/10 rounded-xl flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-trash-alt text-red-500 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">One-Click Delete</h3>
+                    <p class="text-muted-foreground">
+                        Completely remove all data including analysis, storage, and cached results.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Privacy Demo -->
+            <div class="mt-16 max-w-4xl mx-auto">
+                <div class="bg-card border border-border rounded-xl p-6">
+                    <h3 class="text-xl font-semibold mb-6 text-center">Sharing Preview</h3>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Skill-Only Mode -->
+                        <div class="border border-accent/20 rounded-lg p-4 bg-accent/5">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="font-medium text-accent">Skill-Only Mode (Default)</h4>
+                                <span class="px-2 py-1 bg-accent/10 text-accent text-xs rounded">Recommended</span>
+                            </div>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Skills and confidence levels</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Project descriptions</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Technology stacks</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-times text-red-400"></i>
+                                    <span>Code snippets hidden</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-times text-red-400"></i>
+                                    <span>Repository details hidden</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Full Proof Mode -->
+                        <div class="border border-border rounded-lg p-4">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="font-medium">Full Proof Mode</h4>
+                                <span class="px-2 py-1 bg-muted text-muted-foreground text-xs rounded">Optional</span>
+                            </div>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Everything from Skill-Only</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Selected code snippets</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-check text-green-500"></i>
+                                    <span>Repository metrics</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-exclamation-triangle text-yellow-500"></i>
+                                    <span>You choose what to include</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <i class="fas fa-shield-alt text-blue-500"></i>
+                                    <span>PII automatically redacted</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 text-center">
+                        <p class="text-sm text-muted-foreground">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            Before you share: review exactly what others will see
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- @END_COMPONENT: PrivacySection -->
+
+    <!-- @COMPONENT: SkillVisualization -->
+    <section class="py-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold mb-4">Visualize your skill connections</h2>
+                <p class="text-xl text-muted-foreground max-w-2xl mx-auto">
+                    Interactive graph showing how your projects demonstrate different technical skills
+                </p>
+            </div>
+
+            <div class="bg-card border border-border rounded-xl p-8">
+                <!-- @FUNCTIONALITY: This skill graph should implement D3.js force-directed graph with nodes for skills and artifacts -->
+                <div class="relative h-96 bg-muted/20 rounded-lg flex items-center justify-center" data-implementation="D3.js force-directed graph">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-accent/10 rounded-xl flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-project-diagram text-accent text-2xl"></i>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">Interactive Skill Graph</h3>
+                        <p class="text-muted-foreground text-sm max-w-md">
+                            Connect projects to explore skill relationships. Larger nodes indicate higher confidence.
+                        </p>
+                    </div>
+                    
+                    <!-- Mock graph elements -->
+                    <div class="absolute inset-0 opacity-20">
+                        <div class="absolute top-1/4 left-1/4 w-8 h-8 bg-primary rounded-full animate-pulse"></div>
+                        <div class="absolute top-1/3 right-1/4 w-6 h-6 bg-accent rounded-full animate-pulse" style="animation-delay: 0.5s;"></div>
+                        <div class="absolute bottom-1/4 left-1/3 w-10 h-10 bg-green-500 rounded-full animate-pulse" style="animation-delay: 1s;"></div>
+                        <div class="absolute bottom-1/3 right-1/3 w-7 h-7 bg-orange-500 rounded-full animate-pulse" style="animation-delay: 1.5s;"></div>
+                    </div>
+                </div>
+
+                <div class="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="text-center">
+                        <div class="w-4 h-4 bg-primary rounded-full mx-auto mb-2"></div>
+                        <span class="text-xs text-muted-foreground">Frontend Skills</span>
+                    </div>
+                    <div class="text-center">
+                        <div class="w-4 h-4 bg-accent rounded-full mx-auto mb-2"></div>
+                        <span class="text-xs text-muted-foreground">Backend Skills</span>
+                    </div>
+                    <div class="text-center">
+                        <div class="w-4 h-4 bg-green-500 rounded-full mx-auto mb-2"></div>
+                        <span class="text-xs text-muted-foreground">Data Skills</span>
+                    </div>
+                    <div class="text-center">
+                        <div class="w-4 h-4 bg-orange-500 rounded-full mx-auto mb-2"></div>
+                        <span class="text-xs text-muted-foreground">DevOps Skills</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- @END_COMPONENT: SkillVisualization -->
+
+    <!-- @COMPONENT: Footer -->
+    <footer class="border-t border-border bg-card/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-lg flex items-center justify-center">
+                            <i class="fas fa-shield-alt text-white text-sm"></i>
+                        </div>
+                        <span class="font-bold text-xl">Proof Portfolio</span>
+                    </div>
+                    <p class="text-muted-foreground text-sm">
+                        Show your work safely. Build trust through transparent skill demonstration.
+                    </p>
+                </div>
+
+                <div>
+                    <h4 class="font-semibold mb-4">Features</h4>
+                    <ul class="space-y-2 text-sm text-muted-foreground">
+                        <li><a href="#" class="hover:text-foreground transition-colors">GitHub Analysis</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Live Site Testing</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">PRD Reviews</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Skill Mapping</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-semibold mb-4">Privacy</h4>
+                    <ul class="space-y-2 text-sm text-muted-foreground">
+                        <li><a href="#" class="hover:text-foreground transition-colors">Data Policy</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Sharing Controls</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Delete Data</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Security</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-semibold mb-4">Support</h4>
+                    <ul class="space-y-2 text-sm text-muted-foreground">
+                        <li><a href="#" class="hover:text-foreground transition-colors">Documentation</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">API Reference</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Help Center</a></li>
+                        <li><a href="#" class="hover:text-foreground transition-colors">Contact</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="border-t border-border mt-8 pt-8 flex items-center justify-between">
+                <p class="text-sm text-muted-foreground">
+                    © 2024 Proof Portfolio. All rights reserved.
+                </p>
+                <div class="flex items-center space-x-4">
+                    <a href="#" class="text-muted-foreground hover:text-foreground transition-colors">
+                        <i class="fab fa-github"></i>
+                    </a>
+                    <a href="#" class="text-muted-foreground hover:text-foreground transition-colors">
+                        <i class="fab fa-twitter"></i>
+                    </a>
+                    <a href="#" class="text-muted-foreground hover:text-foreground transition-colors">
+                        <i class="fab fa-linkedin"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+    <!-- @END_COMPONENT: Footer -->
+
+    <script>
+        // TODO: Implement business logic, API calls, or state management
+        (function() {
+            // Smooth scrolling for navigation links
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const target = document.querySelector(this.getAttribute('href'));
+                    if (target) {
+                        target.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                });
+            });
+
+            // Add loading states for interactive elements
+            document.querySelectorAll('.gradient-border').forEach(card => {
+                card.addEventListener('click', function() {
+                    // TODO: Implement actual navigation and form submission logic
+                    console.log('Card clicked:', this.querySelector('h3').textContent);
+                });
+            });
+
+            // Add intersection observer for animations
+            const observerOptions = {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.style.opacity = '1';
+                        entry.target.style.transform = 'translateY(0)';
+                    }
+                });
+            }, observerOptions);
+
+            // Observe elements for scroll animations
+            document.querySelectorAll('.gradient-border, .border-border').forEach(el => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(20px)';
+                el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+                observer.observe(el);
+            });
+        })();
+    </script>
+</body>
+</html>
